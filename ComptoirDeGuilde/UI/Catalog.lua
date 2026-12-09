@@ -117,6 +117,17 @@ ns.UI.Register("catalog", function(page)
         end
     end)
 
+    -- Action d'une ligne d'artisan : commander une recette, ou chuchoter au voleur pour un coffre
+    function page.Act(rid, name)
+        if Data.IsLock(rid) then
+            local target = ns.MailName(name)
+            if ChatFrame_SendTell then ChatFrame_SendTell(target)
+            elseif ChatFrameUtil and ChatFrameUtil.SendTell then ChatFrameUtil.SendTell(target) end
+        else
+            ns.Composer.Open(rid, name)
+        end
+    end
+
     ---------------------------------------------------------------------
     -- Fiche recette (vue Objets)
     ---------------------------------------------------------------------
@@ -176,15 +187,16 @@ ns.UI.Register("catalog", function(page)
         row.you:SetPoint("RIGHT", -14, 0)
         row.btn:SetScript("OnClick", function(self)
             local d = self:GetParent().data
-            ns.Composer.Open(d.rid, d.name)
+            page.Act(d.rid, d.name)
         end)
         row:SetScript("OnClick", function(self)
-            if self.data.name ~= ns.me then ns.Composer.Open(self.data.rid, self.data.name) end
+            if self.data.name ~= ns.me then page.Act(self.data.rid, self.data.name) end
         end)
     end, function(row, d)
         row.name:SetText(ns.ColoredName(d.name))
-        row.sub:SetText(("%s · %s %d/%d"):format(Data.StatusText(d.name), Data.ProfName(d.prof), d.skill or 0, d.max or 0))
+        row.sub:SetText(("%s · %s %s"):format(Data.StatusText(d.name), Data.ProfName(d.prof), Data.SkillText(d)))
         local me = d.name == ns.me
+        row.btn:SetText(Data.IsLock(d.rid) and "Chuchoter" or "Commander")
         row.btn:SetShown(not me)
         row.you:SetShown(me)
     end)
@@ -196,8 +208,11 @@ ns.UI.Register("catalog", function(page)
         rv.name:SetText(Data.RecipeName(rid) or "Chargement…")
         rv.name:SetTextColor(Data.RecipeColor(rid))
         local r = Data.Recipe(rid)
-        local produced = (r and r.o and r.o > 0) and ("produit %d"):format(r.q or 1) or "enchantement ou sort"
+        local lock = Data.IsLock(rid)
+        local produced = lock and "voleurs de la guilde"
+            or ((r and r.o and r.o > 0) and ("produit %d"):format(r.q or 1) or "enchantement ou sort")
         rv.sub:SetText(("%s · %s"):format(Data.ProfName(e.prof), produced))
+        rv.reagHeader:SetText(lock and "Comment faire" or "Composants")
 
         local reag = Data.Reagents(rid)
         for i, row in ipairs(rv.reagRows) do
@@ -214,7 +229,22 @@ ns.UI.Register("catalog", function(page)
             end
         end
         local shown = math.min(#reag, #rv.reagRows)
-        if shown == 0 then
+        if lock then
+            local tips = {
+                "Comparez sa compétence à celle que demande votre coffre.",
+                "Chuchotez-lui pour convenir d'un moment.",
+                "En échange, placez le coffre dans « Ne sera pas échangé ».",
+            }
+            for i, t in ipairs(tips) do
+                local row = rv.reagRows[i]
+                row:Show()
+                row.icon:SetTexture(nil)
+                row.itemID = nil
+                row.name:SetText(t)
+                row.have:SetText("")
+            end
+            shown = #tips
+        elseif shown == 0 then
             rv.reagRows[1]:Show()
             rv.reagRows[1].icon:SetTexture(nil)
             rv.reagRows[1].itemID = nil
@@ -223,12 +253,12 @@ ns.UI.Register("catalog", function(page)
             shown = 1
         end
         rv.crafterHeader:SetPoint("TOPLEFT", 14, -88 - shown * 20 - 14)
-        rv.crafterHeader:SetText(("Artisans (%d)"):format(#e.crafters))
+        rv.crafterHeader:SetText(((lock and "Voleurs (%d)") or "Artisans (%d)"):format(#e.crafters))
         rv.crafterArea:SetPoint("TOPLEFT", rv.crafterHeader, "BOTTOMLEFT", -10, -6)
         if light then rv.crafters:Refresh() return true end
         local items = {}
         for _, c in ipairs(Data.SortedCrafters(e)) do
-            items[#items + 1] = { rid = rid, name = c.name, skill = c.skill, max = c.max, prof = c.prof }
+            items[#items + 1] = { rid = rid, name = c.name, skill = c.skill, max = c.max, prof = c.prof, e = c.e }
         end
         rv.crafters:SetData(items)
         return true
@@ -260,7 +290,7 @@ ns.UI.Register("catalog", function(page)
         row.btn:SetPoint("RIGHT", -6, 0)
         row.btn:SetScript("OnClick", function(self)
             local d = self:GetParent().data
-            ns.Composer.Open(d.rid, d.crafter)
+            page.Act(d.rid, d.crafter)
         end)
         row:SetScript("OnEnter", function(self)
             if self.data.kind == "recipe" then Data.ShowRecipeTooltip(self, self.data.rid) end
@@ -268,7 +298,7 @@ ns.UI.Register("catalog", function(page)
         row:SetScript("OnLeave", GameTooltip_Hide)
         row:SetScript("OnClick", function(self)
             local d = self.data
-            if d.kind == "recipe" and d.crafter ~= ns.me then ns.Composer.Open(d.rid, d.crafter) end
+            if d.kind == "recipe" and d.crafter ~= ns.me then page.Act(d.rid, d.crafter) end
         end)
     end, function(row, d)
         local isHead = d.kind == "header"
@@ -280,6 +310,7 @@ ns.UI.Register("catalog", function(page)
         if isHead then
             row.head:SetText(d.text)
         else
+            row.btn:SetText(Data.IsLock(d.rid) and "Chuchoter" or "Commander")
             row.icon:SetTexture(Data.RecipeIcon(d.rid, d.prof))
             local name = Data.RecipeName(d.rid)
             row.text:SetText(name or "Chargement…")

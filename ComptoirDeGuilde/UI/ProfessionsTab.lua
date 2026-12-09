@@ -13,15 +13,15 @@ ns.UI.Register("profs", function(page)
     pane:SetPoint("BOTTOMRIGHT", -10, 8)
 
     local cards = {}
-    for i = 1, 5 do
+    for i = 1, 6 do   -- jusqu'à 2 métiers + Cuisine, Pêche, Secourisme et Crochetage
         local c = CreateFrame("Frame", nil, pane)
-        c:SetHeight(64)
-        c:SetPoint("TOPLEFT", 16, -16 - (i - 1) * 72)
+        c:SetHeight(54)
+        c:SetPoint("TOPLEFT", 16, -14 - (i - 1) * 60)
         c:SetPoint("RIGHT", -16, 0)
         c.bg = c:CreateTexture(nil, "BACKGROUND")
         c.bg:SetAllPoints()
         c.bg:SetColorTexture(1, 1, 1, 0.03)
-        c.icon = W.Icon(c, 44)
+        c.icon = W.Icon(c, 38)
         c.icon:SetPoint("LEFT", 10, 0)
         c.name = W.Text(c, "GameFontNormalLarge")
         c.name:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 12, -2)
@@ -65,6 +65,10 @@ ns.UI.Register("profs", function(page)
     function page:Refresh()
         notify:SetChecked(ns.db.settings.notify ~= false)
         local mine = ns.Scanner.MyProfessions()
+        local lp = ns.Scanner.Lockpicking()
+        if lp then
+            mine[Data.LOCK] = { name = "Crochetage", icon = Data.ProfIcon(Data.LOCK), skill = lp.skill, max = lp.max, lock = lp }
+        end
         local prof = ns.G and ns.G.profiles[ns.me]
         local scans = ns.MyChar().scans
         local keys = {}
@@ -79,8 +83,12 @@ ns.UI.Register("profs", function(page)
                 local pub = prof and prof.p[k]
                 c.icon:SetTexture(inf.icon or Data.ProfIcon(k))
                 c.name:SetText(inf.name)
-                c.skill:SetText(("|cff9d9d9d%d / %d|r"):format(inf.skill, inf.max))
-                if pub then
+                c.skill:SetText(("|cff9d9d9d%s%d / %d|r"):format(inf.lock and inf.lock.estimated and "~" or "", inf.skill, inf.max))
+                if inf.lock then
+                    c.state:SetText(pub and ("|cff%sVisible par la guilde|r pour l'ouverture des coffres%s."):format(W.GREEN,
+                        inf.lock.estimated and " (compétence estimée d'après votre niveau)" or "")
+                        or "Sera publié à la prochaine synchronisation.")
+                elseif pub then
                     local n = #ns.UnpackIDs(pub.r)
                     c.state:SetText(("|cff%s%d recettes publiées|r · mises à jour %s. Rouvrez le métier après avoir appris une recette."):format(W.GREEN, n, ns.Ago(scans[k] or prof.v)))
                 else

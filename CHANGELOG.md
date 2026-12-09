@@ -3,6 +3,7 @@
 ## 0.1.10 (en préparation)
 - Correction : icône en point d'interrogation pour la Pêche (et l'Herboristerie et le Dépeçage).
 - Les icônes de métier viennent désormais du jeu lui-même, transmises avec le profil de l'artisan.
+- Crochetage : les voleurs de la guilde apparaissent sous « Ouvrir un coffre (crochetage) » dans le Catalogue, avec leur compétence (lue dans l'onglet Compétences, sinon estimée d'après le niveau) et un bouton « Chuchoter ».
 
 ## 0.1.9
 - Bouton de la minicarte : emblème de la guilde (montagnes blanches sur bleu royal) à la place de l'icône de forge.

@@ -23,7 +23,16 @@ Data.PROF = {
     [356] = { icon = "Interface\\Icons\\Trade_Fishing", order = 12 },
     [182] = { icon = "Interface\\Icons\\Trade_Herbalism", order = 13 },
     [393] = { icon = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", order = 14 },
+    [633] = { icon = "Interface\\Icons\\Spell_Nature_MoonKey", order = 15 },
 }
+
+-- Crochetage (voleurs) : pas de recettes. Il apparaît dans le catalogue comme une entrée
+-- spéciale « Ouvrir un coffre », d'identifiant négatif pour ne jamais être pris pour une recette.
+Data.LOCK = 633
+Data.LOCK_RID = -633
+Data.PICK_LOCK_SPELL = 1804
+
+function Data.IsLock(rid) return rid == Data.LOCK_RID end
 
 -- Icône d'un métier : celle que le jeu a fournie à l'artisan lors de son scan (la plus sûre),
 -- sinon le tableau ci-dessus, sinon le point d'interrogation.
@@ -221,6 +230,7 @@ function Data.FromSchematic(rid, profKey)
 end
 
 function Data.Recipe(rid)
+    if rid < 0 then return nil end
     local r = ns.db.recipes[rid]
     if r then return r end
     r = Data.FromSchematic(rid)
@@ -241,6 +251,7 @@ local nameCache = {}
 function Data.ClearNameCache() wipe(nameCache) end
 
 function Data.RecipeName(rid)
+    if Data.IsLock(rid) then return "Ouvrir un coffre (crochetage)" end
     if nameCache[rid] then return nameCache[rid] end
     local r = Data.Recipe(rid)
     local name
@@ -255,6 +266,7 @@ function Data.RecipeName(rid)
 end
 
 function Data.RecipeIcon(rid, profKey)
+    if Data.IsLock(rid) then return Data.ProfIcon(Data.LOCK) end
     local r = Data.Recipe(rid)
     if r and r.o and r.o > 0 then return Data.ItemIcon(r.o) end
     local tex = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(rid)
@@ -262,6 +274,7 @@ function Data.RecipeIcon(rid, profKey)
 end
 
 function Data.RecipeColor(rid)
+    if Data.IsLock(rid) then return 1, 0.82, 0 end
     local r = Data.Recipe(rid)
     if r and r.o and r.o > 0 then return Data.ItemColor(r.o) end
     return 0.9, 0.82, 0.55
@@ -270,6 +283,11 @@ end
 -- Affiche l'infobulle de l'objet produit (ou du sort pour l'enchantement)
 function Data.ShowRecipeTooltip(owner, rid)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    if Data.IsLock(rid) then
+        GameTooltip:SetSpellByID(Data.PICK_LOCK_SPELL)
+        GameTooltip:Show()
+        return
+    end
     local r = Data.Recipe(rid)
     if r and r.o and r.o > 0 then GameTooltip:SetItemByID(r.o)
     else GameTooltip:SetSpellByID(rid) end
@@ -292,19 +310,27 @@ function Data.Index()
             for k, prof in pairs(p.p) do
                 index.profs[k] = index.profs[k] or prof.n
                 if prof.i and not index.icons[k] then index.icons[k] = prof.i end
-                for _, rid in ipairs(ns.UnpackIDs(prof.r)) do
+                local rids = ns.UnpackIDs(prof.r)
+                if k == Data.LOCK then rids = { Data.LOCK_RID } end
+                for _, rid in ipairs(rids) do
                     local e = index.byRecipe[rid]
                     if not e then
                         e = { rid = rid, prof = k, crafters = {} }
                         index.byRecipe[rid] = e
                         index.list[#index.list + 1] = e
                     end
-                    e.crafters[#e.crafters + 1] = { name = name, skill = prof.s, max = prof.m, prof = k }
+                    e.crafters[#e.crafters + 1] = { name = name, skill = prof.s, max = prof.m, prof = k, e = prof.e }
                 end
             end
         end
     end
     return index
+end
+
+-- « 175 / 300 », ou « ~150 / 300 (estimé) » quand le jeu ne donne pas le chiffre
+function Data.SkillText(prof)
+    if prof.e then return ("~%d / %d (estimé)"):format(prof.s or 0, prof.m or 0) end
+    return ("%d / %d"):format(prof.s or 0, prof.m or 0)
 end
 
 function Data.ProfName(k)
@@ -416,7 +442,8 @@ function Data.MemberRecipes(name, query, profFilter)
         if not profFilter or profFilter == k then
             local prof = p.p[k]
             local rows = {}
-            for _, rid in ipairs(ns.UnpackIDs(prof.r)) do
+            local rids = (k == Data.LOCK) and { Data.LOCK_RID } or ns.UnpackIDs(prof.r)
+            for _, rid in ipairs(rids) do
                 local nm = Data.RecipeName(rid)
                 if query == "" or Matches(query, nm) or Matches(query, prof.n) then
                     rows[#rows + 1] = { kind = "recipe", rid = rid, prof = k, name = nm, crafter = name }
@@ -427,7 +454,8 @@ function Data.MemberRecipes(name, query, profFilter)
                 return (a.name or "") < (b.name or "")
             end)
             if #rows > 0 then
-                out[#out + 1] = { kind = "header", prof = k, text = ("%s  |cff9d9d9d%d / %d · %d recettes|r"):format(prof.n or "?", prof.s or 0, prof.m or 0, #rows) }
+                local detail = (k == Data.LOCK) and Data.SkillText(prof) or ("%d / %d · %d recettes"):format(prof.s or 0, prof.m or 0, #rows)
+                out[#out + 1] = { kind = "header", prof = k, text = ("%s  |cff9d9d9d%s|r"):format(prof.n or "?", detail) }
                 for _, r in ipairs(rows) do out[#out + 1] = r end
             end
         end

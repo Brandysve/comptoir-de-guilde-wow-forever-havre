@@ -92,8 +92,8 @@ local function newClient(short, opts)
     env.UnitName = function() return short end
     env.UnitClass = function() return "Mage", opts.class or "MAGE" end
     env.Ambiguate = function(n) return (n:gsub("%-.*$", "")) end
-    env.GetNumGuildMembers = function() return 4 end
-    local roster = { "Alice Durand", "Bob Martin", "Carole Petit", "Unit Test" }
+    env.GetNumGuildMembers = function() return 6 end
+    local roster = { "Alice Durand", "Bob Martin", "Carole Petit", "Unit Test", "Rémi Lame", "Vic Ombre" }
     env.GetGuildRosterInfo = function(i)
         local first = roster[i]:match("^%S+")
         return roster[i], "", 0, 60, "Mage", "", "", "", true, 0, "MAGE", 0, 0, false, false, 0, "G-" .. first
@@ -143,6 +143,15 @@ local function newClient(short, opts)
         end,
     }
     env.GetProfessions = function() if opts.recipes then return 1 end return nil end
+    env.UnitLevel = function() return opts.level or 60 end
+    if opts.lockSkill then
+        env.GetNumSkillLines = function() return 2 end
+        env.GetSkillLineInfo = function(i)
+            if i == 1 then return "Compétences de classe", true end
+            return "Crochetage", false, nil, opts.lockSkill, 0, 0, 300
+        end
+    end
+    env.IsPlayerSpell = function(id) return opts.class == "ROGUE" and id == 1804 end
     env.GetProfessionInfo = function() return "Couture", 136249, 150, 300, 0, 0, 197 end
 
     env.AtelierDeGuildeDB = opts.db
@@ -224,7 +233,7 @@ alice.login(); bob.login()
 advance(20)
 bob.fire("GUILD_ROSTER_UPDATE")
 advance(2)
-check(bob.ns.Data.rosterCount == 4 and bob.ns.me == "Bob Martin", "nom complet du joueur trouvé dans la liste de guilde (" .. tostring(bob.ns.me) .. ")")
+check(bob.ns.Data.rosterCount == 6 and bob.ns.me == "Bob Martin", "nom complet du joueur trouvé dans la liste de guilde (" .. tostring(bob.ns.me) .. ")")
 check(bob.ns.Data.InGuild("Alice Durand") and bob.ns.Data.Canon("Alice") == "Alice Durand" and bob.ns.Data.Canon("Alice-Royaume") == "Alice Durand", "prénom seul résolu en nom complet")
 check(bob.ns.MailName("Alice Durand") == "Alice Durand", "le courrier utilise le nom complet")
 
@@ -302,6 +311,27 @@ alice2.login()
 advance(60)
 check(alice2.ns.G.orders[o2.id] ~= nil and alice2.ns.G.orders[o2.id].s == "sent", "Alice reçoit à sa connexion la commande passée en son absence")
 check(alice2.ns.G.orders[o.id] ~= nil, "Alice garde l'historique après reconnexion")
+
+-- Crochetage : un voleur avec la compétence chiffrée, un autre sans (estimée d'après le niveau)
+local remi = newClient("Rémi", { class = "ROGUE", lockSkill = 175 })
+local vic = newClient("Vic", { class = "ROGUE", level = 40 })
+remi.login(); vic.login()
+advance(60)
+local lockE = bob.ns.Data.Index().byRecipe[bob.ns.Data.LOCK_RID]
+check(lockE ~= nil and #lockE.crafters == 2, "entrée « Ouvrir un coffre » avec les deux voleurs")
+local byName = {}
+for _, c in ipairs(lockE and bob.ns.Data.SortedCrafters(lockE) or {}) do byName[c.name] = c end
+check(byName["Rémi Lame"] and byName["Rémi Lame"].skill == 175 and not byName["Rémi Lame"].e, "compétence lue dans l'onglet Compétences")
+check(byName["Vic Ombre"] and byName["Vic Ombre"].skill == 200 and byName["Vic Ombre"].e == true, "compétence estimée d'après le niveau quand le jeu ne la donne pas")
+local first = lockE and bob.ns.Data.SortedCrafters(lockE)[1]
+check(first and first.name == "Vic Ombre", "voleurs triés par compétence (200 avant 175)")
+local hits = bob.ns.Data.SearchRecipes("coffre", nil)
+check(#hits == 1 and hits[1].rid == bob.ns.Data.LOCK_RID, "recherche « coffre » trouve le crochetage")
+check(bob.ns.Data.Recipe(bob.ns.Data.LOCK_RID) == nil, "le crochetage n'est jamais demandé comme recette")
+local mr = bob.ns.Data.MemberRecipes("Rémi Lame", "", nil)
+check(#mr == 2 and mr[2].rid == bob.ns.Data.LOCK_RID, "vue Artisans : le voleur a une ligne Crochetage")
+check(bob.ns.Data.ProfIcon(633):find("MoonKey") ~= nil, "icône du crochetage")
+check(alice.ns.G.profiles["Alice Durand"].p[633] == nil, "pas de crochetage pour une prêtresse")
 
 -- Icônes de métier : celle du jeu en priorité, puis le tableau (Pêche, Dépeçage), jamais le point d'interrogation
 check(bob.ns.Data.ProfIcon(197) == 136249, "icône de Couture fournie par le jeu via le profil")
@@ -420,6 +450,10 @@ local function UISmoke(c)
     try("catalogue, vue Objets", function() cat:Refresh() end)
     try("catalogue, sélection d'une recette", function() cat.selRid = 2385 cat:Refresh() end)
     try("catalogue, vue Artisans", function() cat.mode = "members" cat.selMember = "Alice Durand" cat:Refresh() end)
+    try("catalogue, fiche crochetage", function() cat.mode = "items" cat.selRid = ns.Data.LOCK_RID cat:Refresh() cat:Repaint() end)
+    try("catalogue, voleur en vue Artisans", function() cat.mode = "members" cat.selMember = "Rémi Lame" cat:Refresh() end)
+    try("chuchoter à un voleur", function() env.ChatFrame_SendTell = function(n) whispered = n end cat.Act(ns.Data.LOCK_RID, "Rémi Lame") end)
+    check(whispered == "Rémi Lame", "le bouton Chuchoter vise le nom complet du voleur")
     try("catalogue, mise à jour légère", function() cat:Repaint() end)
     try("catalogue, vue Objets puis mise à jour légère", function() cat.mode = "items" cat:Refresh() cat:Repaint() cat.mode = "members" end)
     try("onglet Mes commandes", function() ns.UI.Show("placed") end)
@@ -449,6 +483,7 @@ local function UISmoke(c)
         for _, m in ipairs({ "journal", "verbeux", "verbeux", "debug", "scan" }) do env.SlashCmdList.COMPTOIRDEGUILDE(m) end
     end)
 end
+whispered = nil
 UISmoke(bob)
 UISmoke(alice2)
 

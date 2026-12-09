@@ -431,6 +431,11 @@ function ns.Debug()
     end
     ns.Info(("liste de guilde, exemples : %s · moi trouvé : %s · nom brut du joueur : %s"):format(
         table.concat(ns.Data.rawSample or {}, ", "), tostring(ns.Roster[ns.me] ~= nil), tostring(UnitName("player"))))
+    if ns.Scanner then
+        local lp = ns.Scanner.Lockpicking()
+        ns.Info(lp and ("crochetage : %d / %d (source : %s)"):format(lp.skill, lp.max, lp.source)
+            or ("crochetage : aucun (classe %s)"):format(tostring(ns.myClass)))
+    end
     local idx = ns.Data.Index()
     local recipes = 0
     for _ in pairs(ns.db.recipes) do recipes = recipes + 1 end

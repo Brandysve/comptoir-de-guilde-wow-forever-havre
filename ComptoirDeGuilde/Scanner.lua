@@ -98,7 +98,7 @@ function Scanner.Prune()
     if not next(mine) then return end
     local changed = false
     for k in pairs(prof.p) do
-        if not mine[k] then prof.p[k] = nil changed = true end
+        if not mine[k] and k ~= ns.Data.LOCK then prof.p[k] = nil changed = true end
     end
     -- met aussi à jour les niveaux de compétence sans rouvrir le métier
     for k, inf in pairs(mine) do
@@ -122,4 +122,66 @@ ns.On("TRADE_SKILL_DATA_SOURCE_CHANGED", Queue)
 ns.On("SKILL_LINES_CHANGED", function()
     ns.Debounce("prune", 2, Scanner.Prune)
 end)
-ns.Listen("GUILD_READY", function() C_Timer.After(5, Scanner.Prune) end)
+---------------------------------------------------------------------------
+-- Crochetage (voleurs) : compétence lue dans l'onglet Compétences quand le jeu
+-- la fournit ; sinon estimée d'après le niveau (5 points par niveau, 300 au plus).
+---------------------------------------------------------------------------
+local LOCK_NAMES = { ["crochetage"] = true, ["lockpicking"] = true }
+
+function Scanner.Lockpicking()
+    if ns.myClass ~= "ROGUE" then return nil end
+    if GetNumSkillLines and GetSkillLineInfo then
+        for i = 1, GetNumSkillLines() do
+            local name, isHeader, _, rank, _, _, maxRank = GetSkillLineInfo(i)
+            if name and not isHeader and LOCK_NAMES[ns.Fold(name)] then
+                return { skill = rank or 0, max = maxRank or 300, source = "compétences" }
+            end
+        end
+    end
+    local known = (IsPlayerSpell and IsPlayerSpell(ns.Data.PICK_LOCK_SPELL))
+        or (IsSpellKnown and IsSpellKnown(ns.Data.PICK_LOCK_SPELL))
+    if known then
+        return { skill = math.min(300, (UnitLevel("player") or 1) * 5), max = 300, estimated = true, source = "niveau" }
+    end
+    return nil
+end
+
+function Scanner.ScanLockpicking()
+    if not ns.G then return end
+    local lp = Scanner.Lockpicking()
+    local prof = ns.G.profiles[ns.me]
+    if not lp then
+        if prof and prof.p[ns.Data.LOCK] then
+            prof.p[ns.Data.LOCK] = nil
+            prof.v = ns.Now()
+            ns.Data.Invalidate()
+            ns.Changed("DATA_CHANGED")
+            Publish()
+        end
+        return
+    end
+    if not prof then
+        prof = { v = 0, c = ns.myClass, p = {} }
+        ns.G.profiles[ns.me] = prof
+    end
+    local name = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(ns.Data.PICK_LOCK_SPELL)) or "Crochetage"
+    local cur = prof.p[ns.Data.LOCK]
+    local e = lp.estimated or nil
+    if cur and cur.s == lp.skill and cur.m == lp.max and cur.e == e then return end
+    prof.p[ns.Data.LOCK] = { n = name, s = lp.skill, m = lp.max, r = "", e = e }
+    prof.v = ns.Now()
+    ns.Info(("Crochetage publié : %d / %d (%s)."):format(lp.skill, lp.max, lp.source))
+    ns.Data.Invalidate()
+    ns.Changed("DATA_CHANGED")
+    Publish()
+end
+
+local function QueueLock() ns.Debounce("lockpick", 2, Scanner.ScanLockpicking) end
+ns.On("SKILL_LINES_CHANGED", QueueLock)
+ns.On("PLAYER_LEVEL_UP", QueueLock)
+ns.Listen("ME_RESOLVED", QueueLock)
+
+ns.Listen("GUILD_READY", function()
+    C_Timer.After(5, Scanner.Prune)
+    C_Timer.After(6, Scanner.ScanLockpicking)
+end)
