@@ -46,7 +46,7 @@ lua5.1 tests/sim.lua ComptoirDeGuilde
 ## Documentation
 
 Le cahier des charges complet (principes UX, parcours, statuts, synchronisation, règles du courrier) est tenu dans un
-Google Doc partagé au sein de la guilde.
+Google Doc.
 
 ## Historique
 
