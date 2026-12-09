@@ -24,7 +24,12 @@ Data.PROF = {
     [182] = { icon = "Interface\\Icons\\Trade_Herbalism", order = 13 },
     [393] = { icon = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", order = 14 },
     [633] = { icon = "Interface\\Icons\\Spell_Nature_MoonKey", order = 15 },
+    [40]  = { icon = "Interface\\Icons\\Trade_BrewPoison", order = 16 },
 }
+
+-- Compétences de classe (voleur) : absentes de la liste des métiers du jeu,
+-- elles ne doivent pas être retirées du profil au nettoyage de connexion.
+Data.CLASS_SKILLS = { [40] = true, [633] = true }
 
 -- Crochetage (voleurs) : pas de recettes. Il apparaît dans le catalogue comme une entrée
 -- spéciale « Ouvrir un coffre », d'identifiant négatif pour ne jamais être pris pour une recette.

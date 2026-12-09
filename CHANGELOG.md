@@ -3,6 +3,7 @@
 ## 0.1.10 (en préparation)
 - Correction : icône en point d'interrogation pour la Pêche (et l'Herboristerie et le Dépeçage).
 - Les icônes de métier viennent désormais du jeu lui-même, transmises avec le profil de l'artisan.
+- Poisons (voleurs) : icône ajoutée, et les Poisons ne sont plus retirés du profil à chaque connexion.
 - Crochetage : les voleurs de la guilde apparaissent sous « Ouvrir un coffre (crochetage) » dans le Catalogue, avec leur compétence (lue dans l'onglet Compétences, sinon estimée d'après le niveau) et un bouton « Chuchoter ».
 
 ## 0.1.9

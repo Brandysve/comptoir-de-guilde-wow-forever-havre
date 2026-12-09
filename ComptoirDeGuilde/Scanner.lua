@@ -98,7 +98,7 @@ function Scanner.Prune()
     if not next(mine) then return end
     local changed = false
     for k in pairs(prof.p) do
-        if not mine[k] and k ~= ns.Data.LOCK then prof.p[k] = nil changed = true end
+        if not mine[k] and not ns.Data.CLASS_SKILLS[k] then prof.p[k] = nil changed = true end
     end
     -- met aussi à jour les niveaux de compétence sans rouvrir le métier
     for k, inf in pairs(mine) do

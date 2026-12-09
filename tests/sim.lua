@@ -333,6 +333,20 @@ check(#mr == 2 and mr[2].rid == bob.ns.Data.LOCK_RID, "vue Artisans : le voleur 
 check(bob.ns.Data.ProfIcon(633):find("MoonKey") ~= nil, "icône du crochetage")
 check(alice.ns.G.profiles["Alice Durand"].p[633] == nil, "pas de crochetage pour une prêtresse")
 
+-- Poisons : publiés par le scan, conservés au nettoyage de connexion
+-- (sur Alice, qui a un vrai métier : sinon le nettoyage ne s'exécute pas)
+local ap2 = alice.ns.G.profiles["Alice Durand"]
+ap2.p[40] = { n = "Poisons", s = 230, m = 300, r = "1" }
+ap2.p[633] = { n = "Crochetage", s = 100, m = 300, r = "" }
+ap2.p[164] = { n = "Forge", s = 10, m = 75, r = "1" }   -- métier abandonné : doit partir
+alice.ns.Scanner.Prune()
+check(ap2.p[40] ~= nil, "les Poisons restent dans le profil après le nettoyage")
+check(ap2.p[633] ~= nil, "le Crochetage reste dans le profil après le nettoyage")
+check(ap2.p[164] == nil, "un métier abandonné est bien retiré au nettoyage")
+check(ap2.p[197] ~= nil, "le métier actuel (Couture) est conservé")
+ap2.p[40], ap2.p[633] = nil, nil
+check(bob.ns.Data.ProfIcon(40):find("BrewPoison") ~= nil, "icône des Poisons")
+
 -- Icônes de métier : celle du jeu en priorité, puis le tableau (Pêche, Dépeçage), jamais le point d'interrogation
 check(bob.ns.Data.ProfIcon(197) == 136249, "icône de Couture fournie par le jeu via le profil")
 check(bob.ns.Data.ProfIcon(356):find("Trade_Fishing") ~= nil, "icône de Pêche")
