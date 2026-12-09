@@ -1,0 +1,124 @@
+-- Le Comptoir de Guilde : lecture des métiers du personnage et publication du profil
+local _, ns = ...
+
+local Scanner = {}
+ns.Scanner = Scanner
+
+-- Métiers du personnage : [skillLine] = { name, icon, skill, max }
+function Scanner.MyProfessions()
+    local out = {}
+    local list = { GetProfessions() }
+    for i = 1, 5 do
+        local idx = list[i]
+        if idx then
+            local name, icon, rank, maxRank, _, _, skillLine = GetProfessionInfo(idx)
+            if skillLine then
+                out[skillLine] = { name = name, icon = icon, skill = rank or 0, max = maxRank or 0 }
+            end
+        end
+    end
+    return out
+end
+
+local function Publish()
+    ns.Debounce("publish", 3, function() ns.Sync.SendProfile(ns.me, 2) end)
+end
+
+function Scanner.Scan()
+    if not ns.G or not C_TradeSkillUI then return end
+    if C_TradeSkillUI.IsTradeSkillReady and not C_TradeSkillUI.IsTradeSkillReady() then return end
+    -- Ne jamais publier la fenêtre de métier d'un autre joueur ou d'un PNJ
+    if C_TradeSkillUI.IsTradeSkillLinked and C_TradeSkillUI.IsTradeSkillLinked() then return end
+    if C_TradeSkillUI.IsTradeSkillGuild and C_TradeSkillUI.IsTradeSkillGuild() then return end
+    if C_TradeSkillUI.IsNPCCrafting and C_TradeSkillUI.IsNPCCrafting() then return end
+
+    local base = C_TradeSkillUI.GetBaseProfessionInfo and C_TradeSkillUI.GetBaseProfessionInfo()
+    local mine = Scanner.MyProfessions()
+    local key = base and base.professionID
+    local info = key and mine[key]
+    if not info and base then
+        for sk, inf in pairs(mine) do
+            if inf.name == base.professionName then key, info = sk, inf break end
+        end
+    end
+    if not key then return end
+
+    local ids = C_TradeSkillUI.GetAllRecipeIDs() or {}
+    local learned = {}
+    for _, rid in ipairs(ids) do
+        local ri = C_TradeSkillUI.GetRecipeInfo(rid)
+        if ri and ri.learned and not ri.isRecraft and not ri.isDummyRecipe and not ri.isGatheringRecipe then
+            learned[#learned + 1] = rid
+            if not ns.db.recipes[rid] then
+                local r = ns.Data.FromSchematic(rid, key)
+                if r then ns.db.recipes[rid] = r end
+            elseif not ns.db.recipes[rid].k then
+                ns.db.recipes[rid].k = key
+            end
+        end
+    end
+    if #learned == 0 then return end
+    table.sort(learned)
+
+    local packed = ns.PackIDs(learned)
+    local name = (info and info.name) or (base and base.professionName) or "?"
+    local skill = (info and info.skill) or (base and base.skillLevel) or 0
+    local max = (info and info.max) or (base and base.maxSkillLevel) or 0
+
+    local G = ns.G
+    local prof = G.profiles[ns.me]
+    if not prof then
+        prof = { v = 0, c = ns.myClass, p = {} }
+        G.profiles[ns.me] = prof
+    end
+    ns.MyChar().scans[key] = ns.Now()
+
+    local cur = prof.p[key]
+    if cur and cur.r == packed and cur.s == skill and cur.m == max and cur.n == name then
+        ns.Changed("DATA_CHANGED")
+        return
+    end
+    prof.p[key] = { n = name, s = skill, m = max, r = packed }
+    prof.c = ns.myClass
+    prof.v = ns.Now()
+    ns.Data.Invalidate()
+    ns.Changed("DATA_CHANGED")
+    Publish()
+    if not cur then
+        ns.Info(("%s publié : %d recettes visibles par la guilde."):format(name, #learned))
+    end
+end
+
+-- Retire du profil les métiers que le personnage a abandonnés
+function Scanner.Prune()
+    local prof = ns.G and ns.G.profiles[ns.me]
+    if not prof then return end
+    local mine = Scanner.MyProfessions()
+    if not next(mine) then return end
+    local changed = false
+    for k in pairs(prof.p) do
+        if not mine[k] then prof.p[k] = nil changed = true end
+    end
+    -- met aussi à jour les niveaux de compétence sans rouvrir le métier
+    for k, inf in pairs(mine) do
+        local p = prof.p[k]
+        if p and (p.s ~= inf.skill or p.m ~= inf.max) then
+            p.s, p.m = inf.skill, inf.max
+            changed = true
+        end
+    end
+    if changed then
+        prof.v = ns.Now()
+        ns.Data.Invalidate()
+        ns.Changed("DATA_CHANGED")
+    end
+end
+
+local function Queue() ns.Debounce("scan", 1.5, Scanner.Scan) end
+ns.On("TRADE_SKILL_SHOW", Queue)
+ns.On("TRADE_SKILL_LIST_UPDATE", Queue)
+ns.On("TRADE_SKILL_DATA_SOURCE_CHANGED", Queue)
+ns.On("SKILL_LINES_CHANGED", function()
+    ns.Debounce("prune", 2, Scanner.Prune)
+end)
+ns.Listen("GUILD_READY", function() C_Timer.After(5, Scanner.Prune) end)

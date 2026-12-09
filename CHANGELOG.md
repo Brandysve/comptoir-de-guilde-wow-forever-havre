@@ -1,0 +1,36 @@
+# Historique des versions
+
+## 0.1.9
+- Bouton de la minicarte : emblème de la guilde (montagnes blanches sur bleu royal) à la place de l'icône de forge.
+- Même icône dans la liste des addons du jeu.
+
+## 0.1.8
+- Nouveau nom : **Le Comptoir de Guilde** (`/comptoir`, `/atelier` conservé). Courriers en « [Comptoir] », les anciens « [Atelier] » restent reconnus.
+- Journal technique (`/comptoir journal`, texte copiable), mode `/comptoir verbeux`, notifications de commande désactivables.
+- Le bouton de la minicarte pulse tant qu'une commande n'a pas été consultée ; pastille « Nouveau » et point jaune sur les onglets.
+- Emblème de la guilde en filigrane dans les panneaux de droite ; numéro de version sous la fenêtre.
+
+## 0.1.7
+- Correction : le clic sur une ligne plantait (variable utilisée avant sa déclaration).
+
+## 0.1.6
+- Mise à jour des lignes visibles sans dépendre de `ScrollBox:ForEachFrame` ; erreurs de clic affichées.
+
+## 0.1.5
+- Plus de reconstruction des listes à chaque chargement d'objet ou mise à jour de la liste de guilde (clics perdus).
+
+## 0.1.4
+- Noms complets « Prénom Nom » retrouvés dans la liste de guilde ; courrier adressé au nom complet.
+- Correction du filtre de métier qui ne se retirait pas ; objet du courrier affiché depuis le début.
+
+## 0.1.3
+- Le filtre « membre de la guilde » ne masque plus tout quand les noms ne sont pas comparables ; diagnostic détaillé.
+
+## 0.1.2
+- Noms comparés sans royaume (royaume illisible sur Forever).
+
+## 0.1.1
+- Erreurs signalées et commande `/atelier debug`.
+
+## 0.1.0
+- Première version (MVP) : catalogue, commandes par courrier, suivi, synchronisation entre membres.

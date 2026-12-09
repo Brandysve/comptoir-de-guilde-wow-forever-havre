@@ -1,0 +1,4 @@
+*.tga binary
+*.lua text eol=crlf
+*.toc text eol=crlf
+*.md text

@@ -1,0 +1,408 @@
+-- Le Comptoir de Guilde : onglet Catalogue (vue Objets et vue Artisans)
+local _, ns = ...
+local W, Data = ns.W, ns.Data
+
+ns.UI.Register("catalog", function(page)
+    page.mode = "items"
+    page.prof = nil
+
+    ---------------------------------------------------------------------
+    -- Barre d'outils : recherche, filtres de métier, bascule de vue
+    ---------------------------------------------------------------------
+    local search = CreateFrame("EditBox", nil, page, "SearchBoxTemplate")
+    search:SetSize(240, 20)
+    search:SetPoint("TOPLEFT", 70, -34)
+    search:SetAutoFocus(false)
+    page.search = search
+
+    local chips = CreateFrame("Frame", nil, page)
+    chips:SetSize(300, 24)
+    chips:SetPoint("LEFT", search, "RIGHT", 12, 0)
+    chips.pool = {}
+
+    local modeItems = W.Button(page, "Objets", 84, 22)
+    local modeMembers = W.Button(page, "Artisans", 84, 22)
+    modeMembers:SetPoint("TOPRIGHT", -14, -32)
+    modeItems:SetPoint("RIGHT", modeMembers, "LEFT", -4, 0)
+    W.SetTooltip(modeItems, "Objets", "Chercher ce que la guilde sait fabriquer.")
+    W.SetTooltip(modeMembers, "Artisans", "Parcourir les membres et toutes leurs recettes.")
+
+    ---------------------------------------------------------------------
+    -- Panneaux
+    ---------------------------------------------------------------------
+    local left = W.Pane(page)
+    left:SetPoint("TOPLEFT", 10, -64)
+    left:SetPoint("BOTTOMLEFT", 10, 8)
+    left:SetWidth(300)
+
+    local right = W.Pane(page)
+    right:SetPoint("TOPLEFT", left, "TOPRIGHT", 6, 0)
+    right:SetPoint("BOTTOMRIGHT", -10, 8)
+
+    W.Logo(right)
+    local leftEmpty = W.Empty(left)
+    local rightEmpty = W.Empty(right)
+    rightEmpty:SetPoint("TOPLEFT", 40, -120)
+    rightEmpty:SetPoint("TOPRIGHT", -40, -120)
+
+    local Refresh, RefreshRight
+
+    ---------------------------------------------------------------------
+    -- Liste de gauche (recettes ou membres)
+    ---------------------------------------------------------------------
+    local list   -- déclarée avant : les fonctions de clic ci-dessous y font référence
+    list = W.List(left, 40, function(row)
+        W.RowBase(row)
+        row.icon = W.Icon(row, 30)
+        row.icon:SetPoint("LEFT", 6, 0)
+        row.name = W.Text(row, "GameFontHighlight")
+        row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 8, -1)
+        row.name:SetPoint("RIGHT", -24, 0)
+        row.name:SetWordWrap(false)
+        row.sub = W.Text(row, "GameFontHighlightSmall")
+        row.sub:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 8, 1)
+        row.sub:SetPoint("RIGHT", -24, 0)
+        row.sub:SetWordWrap(false)
+        row.sub:SetTextColor(0.62, 0.62, 0.62)
+        row.dot = W.StatusDot(row)
+        row.dot:SetPoint("RIGHT", -6, 0)
+        row:SetScript("OnClick", function(self)
+            if self.data.rid then page.selRid = self.data.rid else page.selMember = self.data.name end
+            PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+            list:Refresh()
+            RefreshRight()
+        end)
+        row:SetScript("OnEnter", function(self)
+            if self.data.rid then Data.ShowRecipeTooltip(self, self.data.rid) end
+        end)
+        row:SetScript("OnLeave", GameTooltip_Hide)
+    end, function(row, d)
+        if d.rid then
+            row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            row.icon:SetTexture(Data.RecipeIcon(d.rid, d.prof))
+            local name = Data.RecipeName(d.rid)
+            if name then
+                row.name:SetText(name)
+                row.name:SetTextColor(Data.RecipeColor(d.rid))
+            else
+                row.name:SetText("Chargement…")
+                row.name:SetTextColor(0.5, 0.5, 0.5)
+            end
+            local n = #d.entry.crafters
+            local sub = ("%s · %d artisan%s"):format(Data.ProfName(d.prof), n, n > 1 and "s" or "")
+            if d.online > 0 then sub = sub .. (" · |cff%s%d en ligne|r"):format(W.GREEN, d.online) end
+            row.sub:SetText(sub)
+            row.dot:Hide()
+            row.sel:SetShown(page.selRid == d.rid)
+        else
+            local p = d.profile
+            if CLASS_ICON_TCOORDS and p.c and CLASS_ICON_TCOORDS[p.c] then
+                row.icon:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
+                row.icon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[p.c]))
+            else
+                row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+                row.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+            end
+            row.name:SetText(ns.ColoredName(d.name) .. (d.name == ns.me and " |cff9d9d9d(vous)|r" or ""))
+            row.name:SetTextColor(1, 1, 1)
+            local parts = {}
+            for k, prof in pairs(p.p) do
+                parts[#parts + 1] = ("%s %d"):format(prof.n or "?", prof.s or 0)
+            end
+            table.sort(parts)
+            row.sub:SetText(table.concat(parts, " · "))
+            row.dot:Show()
+            row.dot:SetOnline(Data.IsOnline(d.name))
+            row.sel:SetShown(page.selMember == d.name)
+        end
+    end)
+
+    ---------------------------------------------------------------------
+    -- Fiche recette (vue Objets)
+    ---------------------------------------------------------------------
+    local rv = CreateFrame("Frame", nil, right)
+    rv:SetAllPoints()
+    rv.iconBtn = CreateFrame("Button", nil, rv)
+    rv.iconBtn:SetSize(42, 42)
+    rv.iconBtn:SetPoint("TOPLEFT", 14, -14)
+    rv.icon = W.Icon(rv.iconBtn, 42)
+    rv.icon:SetPoint("CENTER")
+    rv.iconBtn:SetScript("OnEnter", function(self) if page.selRid then Data.ShowRecipeTooltip(self, page.selRid) end end)
+    rv.iconBtn:SetScript("OnLeave", GameTooltip_Hide)
+    rv.name = W.Text(rv, "GameFontNormalLarge")
+    rv.name:SetPoint("TOPLEFT", rv.iconBtn, "TOPRIGHT", 10, -2)
+    rv.name:SetPoint("RIGHT", -14, 0)
+    rv.sub = W.Text(rv, "GameFontHighlightSmall")
+    rv.sub:SetPoint("TOPLEFT", rv.name, "BOTTOMLEFT", 0, -4)
+    rv.sub:SetTextColor(0.7, 0.7, 0.7)
+
+    rv.reagHeader = W.Header(rv, "Composants")
+    rv.reagHeader:SetPoint("TOPLEFT", 14, -70)
+    rv.reagRows = {}
+    for i = 1, 10 do
+        local r = CreateFrame("Button", nil, rv)
+        r:SetSize(10, 20)
+        r:SetPoint("TOPLEFT", 18, -88 - (i - 1) * 20)
+        r:SetPoint("RIGHT", -14, 0)
+        r.icon = W.Icon(r, 16)
+        r.icon:SetPoint("LEFT")
+        r.name = W.Text(r, "GameFontHighlightSmall")
+        r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+        r.have = W.Text(r, "GameFontHighlightSmall", "", "RIGHT")
+        r.have:SetPoint("RIGHT")
+        r:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetItemByID(self.itemID)
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", GameTooltip_Hide)
+        rv.reagRows[i] = r
+    end
+
+    rv.crafterHeader = W.Header(rv, "Artisans")
+    rv.crafterArea = CreateFrame("Frame", nil, rv)
+    rv.crafterArea:SetPoint("BOTTOMRIGHT", -4, 4)
+
+    rv.crafters = W.List(rv.crafterArea, 38, function(row)
+        W.RowBase(row)
+        row.name = W.Text(row, "GameFontHighlight")
+        row.name:SetPoint("TOPLEFT", 10, -4)
+        row.sub = W.Text(row, "GameFontHighlightSmall")
+        row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -2)
+        row.sub:SetTextColor(0.62, 0.62, 0.62)
+        row.btn = W.Button(row, "Commander", 104, 22)
+        row.btn:SetPoint("RIGHT", -6, 0)
+        row.you = W.Text(row, "GameFontDisableSmall", "Vous", "RIGHT")
+        row.you:SetPoint("RIGHT", -14, 0)
+        row.btn:SetScript("OnClick", function(self)
+            local d = self:GetParent().data
+            ns.Composer.Open(d.rid, d.name)
+        end)
+        row:SetScript("OnClick", function(self)
+            if self.data.name ~= ns.me then ns.Composer.Open(self.data.rid, self.data.name) end
+        end)
+    end, function(row, d)
+        row.name:SetText(ns.ColoredName(d.name))
+        row.sub:SetText(("%s · %s %d/%d"):format(Data.StatusText(d.name), Data.ProfName(d.prof), d.skill or 0, d.max or 0))
+        local me = d.name == ns.me
+        row.btn:SetShown(not me)
+        row.you:SetShown(me)
+    end)
+
+    local function ShowRecipe(rid, light)
+        local e = Data.Index().byRecipe[rid]
+        if not e then return false end
+        rv.icon:SetTexture(Data.RecipeIcon(rid, e.prof))
+        rv.name:SetText(Data.RecipeName(rid) or "Chargement…")
+        rv.name:SetTextColor(Data.RecipeColor(rid))
+        local r = Data.Recipe(rid)
+        local produced = (r and r.o and r.o > 0) and ("produit %d"):format(r.q or 1) or "enchantement ou sort"
+        rv.sub:SetText(("%s · %s"):format(Data.ProfName(e.prof), produced))
+
+        local reag = Data.Reagents(rid)
+        for i, row in ipairs(rv.reagRows) do
+            local it = reag[i]
+            if it then
+                local have = Data.Count(it[1])
+                row.itemID = it[1]
+                row.icon:SetTexture(Data.ItemIcon(it[1]))
+                row.name:SetText(("%d x %s"):format(it[2], Data.ItemName(it[1]) or "…"))
+                row.have:SetText(("|cff%s%d en sacs|r"):format(have >= it[2] and W.GREEN or W.GREY, have))
+                row:Show()
+            else
+                row:Hide()
+            end
+        end
+        local shown = math.min(#reag, #rv.reagRows)
+        if shown == 0 then
+            rv.reagRows[1]:Show()
+            rv.reagRows[1].icon:SetTexture(nil)
+            rv.reagRows[1].itemID = nil
+            rv.reagRows[1].name:SetText(r and "Aucun composant." or "Détails en cours de récupération auprès de la guilde…")
+            rv.reagRows[1].have:SetText("")
+            shown = 1
+        end
+        rv.crafterHeader:SetPoint("TOPLEFT", 14, -88 - shown * 20 - 14)
+        rv.crafterHeader:SetText(("Artisans (%d)"):format(#e.crafters))
+        rv.crafterArea:SetPoint("TOPLEFT", rv.crafterHeader, "BOTTOMLEFT", -10, -6)
+        if light then rv.crafters:Refresh() return true end
+        local items = {}
+        for _, c in ipairs(Data.SortedCrafters(e)) do
+            items[#items + 1] = { rid = rid, name = c.name, skill = c.skill, max = c.max, prof = c.prof }
+        end
+        rv.crafters:SetData(items)
+        return true
+    end
+
+    ---------------------------------------------------------------------
+    -- Fiche membre (vue Artisans)
+    ---------------------------------------------------------------------
+    local mv = CreateFrame("Frame", nil, right)
+    mv:SetAllPoints()
+    mv.name = W.Text(mv, "GameFontNormalLarge")
+    mv.name:SetPoint("TOPLEFT", 16, -16)
+    mv.status = W.Text(mv, "GameFontHighlightSmall")
+    mv.status:SetPoint("TOPLEFT", mv.name, "BOTTOMLEFT", 0, -4)
+    mv.listArea = CreateFrame("Frame", nil, mv)
+    mv.listArea:SetPoint("TOPLEFT", 4, -54)
+    mv.listArea:SetPoint("BOTTOMRIGHT", -4, 4)
+    mv.list = W.List(mv.listArea, 26, function(row)
+        W.RowBase(row)
+        row.icon = W.Icon(row, 18)
+        row.icon:SetPoint("LEFT", 10, 0)
+        row.text = W.Text(row, "GameFontHighlight")
+        row.text:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
+        row.text:SetPoint("RIGHT", -110, 0)
+        row.text:SetWordWrap(false)
+        row.head = W.Text(row, "GameFontNormal")
+        row.head:SetPoint("BOTTOMLEFT", 6, 4)
+        row.btn = W.Button(row, "Commander", 96, 20)
+        row.btn:SetPoint("RIGHT", -6, 0)
+        row.btn:SetScript("OnClick", function(self)
+            local d = self:GetParent().data
+            ns.Composer.Open(d.rid, d.crafter)
+        end)
+        row:SetScript("OnEnter", function(self)
+            if self.data.kind == "recipe" then Data.ShowRecipeTooltip(self, self.data.rid) end
+        end)
+        row:SetScript("OnLeave", GameTooltip_Hide)
+        row:SetScript("OnClick", function(self)
+            local d = self.data
+            if d.kind == "recipe" and d.crafter ~= ns.me then ns.Composer.Open(d.rid, d.crafter) end
+        end)
+    end, function(row, d)
+        local isHead = d.kind == "header"
+        row:SetEnabled(not isHead)
+        row.head:SetShown(isHead)
+        row.icon:SetShown(not isHead)
+        row.text:SetShown(not isHead)
+        row.btn:SetShown(not isHead and d.crafter ~= ns.me)
+        if isHead then
+            row.head:SetText(d.text)
+        else
+            row.icon:SetTexture(Data.RecipeIcon(d.rid, d.prof))
+            local name = Data.RecipeName(d.rid)
+            row.text:SetText(name or "Chargement…")
+            if name then row.text:SetTextColor(Data.RecipeColor(d.rid)) else row.text:SetTextColor(0.5, 0.5, 0.5) end
+        end
+    end)
+
+    local function ShowMember(name, light)
+        local p = ns.G.profiles[name]
+        if not p then return false end
+        mv.name:SetText(ns.ColoredName(name))
+        mv.status:SetText(Data.StatusText(name) .. ("  |cff9d9d9d· profil mis à jour %s|r"):format(ns.Ago(p.v)))
+        if light then mv.list:Refresh() else mv.list:SetData(Data.MemberRecipes(name, search:GetText(), page.prof)) end
+        return true
+    end
+
+    ---------------------------------------------------------------------
+    -- Rafraîchissement
+    ---------------------------------------------------------------------
+    function RefreshRight()
+        rv:Hide()
+        mv:Hide()
+        rightEmpty:Hide()
+        if page.mode == "items" then
+            if page.selRid and ShowRecipe(page.selRid) then rv:Show() return end
+            rightEmpty:SetText("Choisissez une recette à gauche pour voir ses composants et les artisans qui la connaissent.\n\n|cff7f7f7fAstuce : la recherche ignore les accents, « epee » trouve « Épée ».|r")
+        else
+            if page.selMember and ShowMember(page.selMember) then mv:Show() return end
+            rightEmpty:SetText("Choisissez un membre à gauche pour voir toutes ses recettes.")
+        end
+        rightEmpty:Show()
+    end
+
+    local function RefreshChips()
+        for _, c in ipairs(chips.pool) do c:Hide() end
+        local profs = Data.ProfList()
+        for i, p in ipairs(profs) do
+            local c = chips.pool[i]
+            if not c then
+                c = CreateFrame("Button", nil, chips)
+                c:SetSize(24, 24)
+                c.icon = W.Icon(c, 22)
+                c.icon:SetPoint("CENTER")
+                c.glow = c:CreateTexture(nil, "OVERLAY")
+                c.glow:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+                c.glow:SetBlendMode("ADD")
+                c.glow:SetAllPoints()
+                c:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+                c:SetScript("OnClick", function(self)
+                    if page.prof == self.key then page.prof = nil else page.prof = self.key end
+                    Refresh()
+                end)
+                c:SetScript("OnEnter", function(self)
+                    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+                    GameTooltip:SetText(self.label, 1, 1, 1)
+                    GameTooltip:AddLine(page.prof == self.key and "Cliquez pour retirer le filtre." or "Cliquez pour n'afficher que ce métier.", nil, nil, nil, true)
+                    GameTooltip:Show()
+                end)
+                c:SetScript("OnLeave", GameTooltip_Hide)
+                chips.pool[i] = c
+            end
+            c.key, c.label = p.key, p.name
+            c.icon:SetTexture(Data.ProfIcon(p.key))
+            local active = page.prof == p.key
+            c.glow:SetShown(active)
+            c.icon:SetDesaturated(page.prof ~= nil and not active)
+            c:SetPoint("LEFT", (i - 1) * 27, 0)
+            c:Show()
+        end
+    end
+
+    local function RefreshModeButtons()
+        local items = page.mode == "items"
+        if items then modeItems:LockHighlight() modeMembers:UnlockHighlight()
+        else modeMembers:LockHighlight() modeItems:UnlockHighlight() end
+        modeItems:SetNormalFontObject(items and GameFontHighlight or GameFontNormal)
+        modeMembers:SetNormalFontObject(items and GameFontNormal or GameFontHighlight)
+        if search.Instructions then
+            search.Instructions:SetText(items and "Objet, recette ou membre" or "Membre ou métier")
+        end
+    end
+
+    function Refresh()
+        RefreshChips()
+        RefreshModeButtons()
+        local q = search:GetText()
+        local items
+        if page.mode == "items" then
+            items = Data.SearchRecipes(q, page.prof)
+            if #items == 1 then page.selRid = items[1].rid end
+        else
+            items = Data.SearchMembers(q, page.prof)
+            if #items == 1 then page.selMember = items[1].name end
+        end
+        list:SetData(items, true)
+        leftEmpty:SetShown(#items == 0)
+        if #items == 0 then
+            if #Data.Index().list == 0 then
+                leftEmpty:SetText("Aucun métier publié pour l'instant.\n\nChaque membre doit avoir l'addon et ouvrir une fois la fenêtre de ses métiers. Les recettes arrivent ensuite toutes seules.")
+            else
+                leftEmpty:SetText(("Aucun résultat pour « %s ».\n\nEssayez un autre mot%s."):format(ns.Trim(q), page.prof and " ou retirez le filtre de métier" or ""))
+            end
+        end
+        RefreshRight()
+    end
+
+    local function SetMode(m)
+        page.mode = m
+        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+        Refresh()
+    end
+    modeItems:SetScript("OnClick", function() SetMode("items") end)
+    modeMembers:SetScript("OnClick", function() SetMode("members") end)
+    search:HookScript("OnTextChanged", function() ns.Debounce("catalogSearch", 0.15, Refresh) end)
+    search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+
+    -- Mise à jour légère : textes des lignes visibles, sans reconstruire les listes
+    function page:Repaint()
+        list:Refresh()
+        if rv:IsShown() and page.selRid then ShowRecipe(page.selRid, true)
+        elseif mv:IsShown() and page.selMember then ShowMember(page.selMember, true) end
+    end
+
+    page:SetScript("OnShow", function() search:SetFocus() end)
+    page.Refresh = Refresh
+end)

@@ -1,0 +1,488 @@
+-- Le Comptoir de Guilde : données (membres, recettes, objets, catalogue, sacs)
+local _, ns = ...
+
+local Data = {}
+ns.Data = Data
+ns.Roster = {}
+
+---------------------------------------------------------------------------
+-- Métiers connus (icônes de secours, l'ordre sert au tri des filtres)
+---------------------------------------------------------------------------
+Data.PROF = {
+    [171] = { icon = "Interface\\Icons\\Trade_Alchemy", order = 1 },
+    [164] = { icon = "Interface\\Icons\\Trade_BlackSmithing", order = 2 },
+    [333] = { icon = "Interface\\Icons\\Trade_Engraving", order = 3 },
+    [202] = { icon = "Interface\\Icons\\Trade_Engineering", order = 4 },
+    [165] = { icon = "Interface\\Icons\\Trade_LeatherWorking", order = 5 },
+    [197] = { icon = "Interface\\Icons\\Trade_Tailoring", order = 6 },
+    [186] = { icon = "Interface\\Icons\\Trade_Mining", order = 7 },
+    [185] = { icon = "Interface\\Icons\\INV_Misc_Food_15", order = 8 },
+    [129] = { icon = "Interface\\Icons\\Spell_Holy_SealOfSacrifice", order = 9 },
+    [755] = { icon = "Interface\\Icons\\INV_Misc_Gem_01", order = 10 },
+    [773] = { icon = "Interface\\Icons\\INV_Inscription_Tradeskill01", order = 11 },
+}
+
+function Data.ProfIcon(k)
+    local p = Data.PROF[k]
+    return p and p.icon or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+
+---------------------------------------------------------------------------
+-- Membres de la guilde
+---------------------------------------------------------------------------
+Data.rosterCount = 0
+
+function Data.UpdateRoster()
+    local n = GetNumGuildMembers() or 0
+    if n == 0 then return end
+    wipe(ns.Roster)
+    wipe(Data.firstNames)
+    Data.rawSample = {}
+    local myGUID, myFirst = UnitGUID("player"), UnitName("player")
+    local meFull, candidates = nil, {}
+    for i = 1, n do
+        local name, _, _, _, _, _, _, _, online, _, classFile, _, _, _, _, _, guid = GetGuildRosterInfo(i)
+        if i <= 3 then Data.rawSample[i] = tostring(name) end
+        if name then
+            name = ns.FullName(name)
+            if guid and myGUID and guid == myGUID then meFull = name end
+            local first = name:match("^(%S+)")
+            if first == myFirst then candidates[#candidates + 1] = name end
+            if first then
+                -- prénom -> nom complet, seulement s'il est unique dans la guilde
+                Data.firstNames[first] = (Data.firstNames[first] == nil) and name or false
+            end
+            local offFor = 0
+            if not online and GetGuildRosterLastOnline then
+                local y, m, d, h = GetGuildRosterLastOnline(i)
+                offFor = ((((y or 0) * 365 + (m or 0) * 30 + (d or 0)) * 24) + (h or 0)) * 3600
+            end
+            ns.Roster[name] = { online = online and true or false, class = classFile, offFor = offFor }
+        end
+    end
+    -- on ne prévient l'interface que si quelqu'un s'est connecté ou déconnecté
+    local sig = {}
+    for name, r in pairs(ns.Roster) do if r.online then sig[#sig + 1] = name end end
+    table.sort(sig)
+    sig = table.concat(sig, ",")
+    local changed = sig ~= Data.onlineSig or n ~= Data.rosterCount
+    Data.onlineSig = sig
+    Data.rosterCount = n
+    if not meFull and #candidates == 1 then meFull = candidates[1] end
+    local oldMe = ns.me
+    if meFull then ns.SetMe(meFull) end
+    if Data.MigrateNames() or ns.me ~= oldMe then changed = true end
+    if changed then
+        Data.Invalidate()
+        ns.Changed("ROSTER_CHANGED")
+    end
+end
+
+ns.On("GUILD_ROSTER_UPDATE", function() ns.Debounce("roster", 2, Data.UpdateRoster) end)
+
+function Data.RequestRoster()
+    if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster()
+    elseif GuildRoster then GuildRoster() end
+end
+
+ns.Listen("GUILD_READY", function()
+    Data.RequestRoster()
+    C_Timer.NewTicker(90, Data.RequestRoster)
+end)
+
+-- Nom canonique : le nom complet de la liste de guilde quand on le connaît.
+-- Accepte « Muldes », « Muldes-Royaume » ou « Muldes Tournevent ».
+Data.firstNames = {}
+function Data.Canon(name)
+    name = ns.FullName(name)
+    if not name or ns.Roster[name] then return name end
+    if not name:find(" ", 1, true) then
+        local full = Data.firstNames[name]
+        if full then return full end
+    end
+    return name
+end
+
+-- Données enregistrées sous un prénom seul (anciennes versions) : renommées en nom complet
+function Data.MigrateNames()
+    if not ns.G then return end
+    local renames = {}
+    for name in pairs(ns.G.profiles) do
+        local full = Data.Canon(name)
+        if full ~= name then renames[name] = full end
+    end
+    local renamed = next(renames) ~= nil
+    for name, full in pairs(renames) do
+        local p = ns.G.profiles[name]
+        do
+            ns.G.profiles[name] = nil
+            local cur = ns.G.profiles[full]
+            if not cur or (cur.v or 0) < (p.v or 0) then ns.G.profiles[full] = p end
+        end
+    end
+    for _, o in pairs(ns.G.orders) do
+        o.f, o.t = Data.Canon(o.f), Data.Canon(o.t)
+    end
+    for _, d in ipairs(ns.MyDrafts()) do d.t = Data.Canon(d.t) end
+    return renamed
+end
+
+-- Si la liste de guilde ne contient même pas le personnage connecté, c'est que les noms
+-- ne sont pas comparables : on ne filtre pas plutôt que de tout masquer.
+function Data.InGuild(name)
+    if Data.rosterCount == 0 or not ns.Roster[ns.me] then return true end
+    return ns.Roster[name] ~= nil
+end
+
+function Data.IsOnline(name)
+    if name == ns.me then return true end
+    local r = ns.Roster[name]
+    return r and r.online or false
+end
+
+function Data.StatusText(name)
+    if Data.IsOnline(name) then return "|cff3fd35cEn ligne|r" end
+    local r = ns.Roster[name]
+    if r and r.offFor and r.offFor > 0 then
+        return "|cff9d9d9dVu " .. ns.Ago(ns.Now() - r.offFor) .. "|r"
+    end
+    return "|cff9d9d9dHors ligne|r"
+end
+
+---------------------------------------------------------------------------
+-- Objets (le cache du jeu se remplit de façon asynchrone)
+---------------------------------------------------------------------------
+local requested = {}
+
+function Data.ItemName(id)
+    if not id or id == 0 then return nil end
+    local name = C_Item.GetItemNameByID(id)
+    if not name and not requested[id] then
+        requested[id] = true
+        C_Item.RequestLoadItemDataByID(id)
+    end
+    return name
+end
+
+function Data.ItemIcon(id)
+    return (id and id > 0 and C_Item.GetItemIconByID(id)) or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+
+function Data.ItemColor(id)
+    local q = id and id > 0 and C_Item.GetItemQualityByID(id)
+    if q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q] then
+        local c = ITEM_QUALITY_COLORS[q]
+        return c.r, c.g, c.b
+    end
+    return 1, 1, 1
+end
+
+ns.On("ITEM_DATA_LOAD_RESULT", function(id)
+    if requested[id] then
+        ns.Debounce("itemsLoaded", 1, function()
+            Data.ClearNameCache()
+            ns.Fire("ITEMS_LOADED")
+        end)
+    end
+end)
+
+function Data.Count(itemID)
+    if C_Item.GetItemCount then return C_Item.GetItemCount(itemID, false) or 0 end
+    return GetItemCount(itemID) or 0
+end
+
+---------------------------------------------------------------------------
+-- Recettes
+---------------------------------------------------------------------------
+-- Construit la fiche d'une recette depuis l'API du jeu
+function Data.FromSchematic(rid, profKey)
+    if not C_TradeSkillUI or not C_TradeSkillUI.GetRecipeSchematic then return nil end
+    local ok, s = pcall(C_TradeSkillUI.GetRecipeSchematic, rid, false)
+    if not ok or type(s) ~= "table" or not s.name then return nil end
+    local reag = {}
+    for _, slot in ipairs(s.reagentSlotSchematics or {}) do
+        local basic = true
+        if Enum.CraftingReagentType and slot.reagentType then
+            basic = (slot.reagentType == Enum.CraftingReagentType.Basic)
+        end
+        local first = slot.reagents and slot.reagents[1]
+        if basic and first and first.itemID then
+            reag[#reag + 1] = { first.itemID, slot.quantityRequired or 1 }
+        end
+    end
+    return { o = s.outputItemID or 0, q = s.quantityMin or 1, n = s.name, g = ns.PackReagents(reag), k = profKey }
+end
+
+function Data.Recipe(rid)
+    local r = ns.db.recipes[rid]
+    if r then return r end
+    r = Data.FromSchematic(rid)
+    if r then
+        ns.db.recipes[rid] = r
+        return r
+    end
+    if ns.Sync then ns.Sync.WantRecipe(rid) end
+    return nil
+end
+
+function Data.Reagents(rid)
+    local r = Data.Recipe(rid)
+    return r and ns.UnpackReagents(r.g) or {}
+end
+
+local nameCache = {}
+function Data.ClearNameCache() wipe(nameCache) end
+
+function Data.RecipeName(rid)
+    if nameCache[rid] then return nameCache[rid] end
+    local r = Data.Recipe(rid)
+    local name
+    if r and r.o and r.o > 0 then name = Data.ItemName(r.o) end
+    if not name and r and r.n then name = r.n end
+    if not name and C_Spell and C_Spell.GetSpellName then name = C_Spell.GetSpellName(rid) end
+    if name then
+        nameCache[rid] = name
+        return name
+    end
+    return nil
+end
+
+function Data.RecipeIcon(rid, profKey)
+    local r = Data.Recipe(rid)
+    if r and r.o and r.o > 0 then return Data.ItemIcon(r.o) end
+    local tex = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(rid)
+    return tex or Data.ProfIcon(profKey or (r and r.k))
+end
+
+function Data.RecipeColor(rid)
+    local r = Data.Recipe(rid)
+    if r and r.o and r.o > 0 then return Data.ItemColor(r.o) end
+    return 0.9, 0.82, 0.55
+end
+
+-- Affiche l'infobulle de l'objet produit (ou du sort pour l'enchantement)
+function Data.ShowRecipeTooltip(owner, rid)
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    local r = Data.Recipe(rid)
+    if r and r.o and r.o > 0 then GameTooltip:SetItemByID(r.o)
+    else GameTooltip:SetSpellByID(rid) end
+    GameTooltip:Show()
+end
+
+---------------------------------------------------------------------------
+-- Catalogue : index recette -> artisans
+---------------------------------------------------------------------------
+local index
+
+function Data.Invalidate() index = nil end
+
+function Data.Index()
+    if index then return index end
+    index = { byRecipe = {}, list = {}, profs = {} }
+    if not ns.G then return index end
+    for name, p in pairs(ns.G.profiles) do
+        if type(p.p) == "table" and Data.InGuild(name) then
+            for k, prof in pairs(p.p) do
+                index.profs[k] = index.profs[k] or prof.n
+                for _, rid in ipairs(ns.UnpackIDs(prof.r)) do
+                    local e = index.byRecipe[rid]
+                    if not e then
+                        e = { rid = rid, prof = k, crafters = {} }
+                        index.byRecipe[rid] = e
+                        index.list[#index.list + 1] = e
+                    end
+                    e.crafters[#e.crafters + 1] = { name = name, skill = prof.s, max = prof.m, prof = k }
+                end
+            end
+        end
+    end
+    return index
+end
+
+function Data.ProfName(k)
+    local idx = Data.Index()
+    return idx.profs[k] or ("Métier " .. tostring(k))
+end
+
+function Data.ProfList()
+    local out = {}
+    for k, n in pairs(Data.Index().profs) do out[#out + 1] = { key = k, name = n } end
+    table.sort(out, function(a, b)
+        local oa = Data.PROF[a.key] and Data.PROF[a.key].order or 99
+        local ob = Data.PROF[b.key] and Data.PROF[b.key].order or 99
+        if oa ~= ob then return oa < ob end
+        return a.name < b.name
+    end)
+    return out
+end
+
+local function OnlineCount(crafters)
+    local n = 0
+    for _, c in ipairs(crafters) do if c.name ~= ns.me and Data.IsOnline(c.name) then n = n + 1 end end
+    return n
+end
+Data.OnlineCount = OnlineCount
+
+-- Artisans d'une recette triés : en ligne d'abord, puis niveau de métier
+function Data.SortedCrafters(e)
+    local list = {}
+    for _, c in ipairs(e.crafters) do list[#list + 1] = c end
+    table.sort(list, function(a, b)
+        local oa, ob = Data.IsOnline(a.name) and a.name ~= ns.me, Data.IsOnline(b.name) and b.name ~= ns.me
+        if oa ~= ob then return oa end
+        if (a.skill or 0) ~= (b.skill or 0) then return (a.skill or 0) > (b.skill or 0) end
+        return a.name < b.name
+    end)
+    return list
+end
+
+local function Matches(query, text)
+    return query == "" or (text and ns.Fold(text):find(query, 1, true) ~= nil)
+end
+
+-- Vue « Objets » : recettes correspondant à la recherche
+function Data.SearchRecipes(query, profFilter)
+    query = ns.Fold(ns.Trim(query or ""))
+    local out = {}
+    for _, e in ipairs(Data.Index().list) do
+        if not profFilter or e.prof == profFilter then
+            local name = Data.RecipeName(e.rid)
+            local hit = Matches(query, name)
+            if not hit and query ~= "" then
+                for _, c in ipairs(e.crafters) do
+                    if Matches(query, ns.Short(c.name)) then hit = true break end
+                end
+            end
+            if hit then
+                out[#out + 1] = { rid = e.rid, prof = e.prof, entry = e, name = name, online = OnlineCount(e.crafters) }
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        if (a.name ~= nil) ~= (b.name ~= nil) then return a.name ~= nil end
+        if a.name and b.name and a.name ~= b.name then return a.name < b.name end
+        return a.rid < b.rid
+    end)
+    return out
+end
+
+-- Vue « Artisans » : membres ayant au moins un métier publié
+function Data.SearchMembers(query, profFilter)
+    query = ns.Fold(ns.Trim(query or ""))
+    local out = {}
+    if not ns.G then return out end
+    for name, p in pairs(ns.G.profiles) do
+        if type(p.p) == "table" and Data.InGuild(name) then
+            local has = not profFilter or p.p[profFilter] ~= nil
+            if has and next(p.p) then
+                local hit = Matches(query, ns.Short(name))
+                if not hit then
+                    for k, prof in pairs(p.p) do
+                        if (not profFilter or k == profFilter) and Matches(query, prof.n) then hit = true break end
+                    end
+                end
+                if hit then out[#out + 1] = { name = name, profile = p } end
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        local oa, ob = Data.IsOnline(a.name), Data.IsOnline(b.name)
+        if oa ~= ob then return oa end
+        return a.name < b.name
+    end)
+    return out
+end
+
+-- Recettes d'un membre, groupées par métier (pour la vue Artisans)
+function Data.MemberRecipes(name, query, profFilter)
+    query = ns.Fold(ns.Trim(query or ""))
+    local p = ns.G and ns.G.profiles[name]
+    local out = {}
+    if not p or type(p.p) ~= "table" then return out end
+    local keys = {}
+    for k in pairs(p.p) do keys[#keys + 1] = k end
+    table.sort(keys, function(a, b)
+        return ((Data.PROF[a] and Data.PROF[a].order) or 99) < ((Data.PROF[b] and Data.PROF[b].order) or 99)
+    end)
+    for _, k in ipairs(keys) do
+        if not profFilter or profFilter == k then
+            local prof = p.p[k]
+            local rows = {}
+            for _, rid in ipairs(ns.UnpackIDs(prof.r)) do
+                local nm = Data.RecipeName(rid)
+                if query == "" or Matches(query, nm) or Matches(query, prof.n) then
+                    rows[#rows + 1] = { kind = "recipe", rid = rid, prof = k, name = nm, crafter = name }
+                end
+            end
+            table.sort(rows, function(a, b)
+                if (a.name ~= nil) ~= (b.name ~= nil) then return a.name ~= nil end
+                return (a.name or "") < (b.name or "")
+            end)
+            if #rows > 0 then
+                out[#out + 1] = { kind = "header", prof = k, text = ("%s  |cff9d9d9d%d / %d · %d recettes|r"):format(prof.n or "?", prof.s or 0, prof.m or 0, #rows) }
+                for _, r in ipairs(rows) do out[#out + 1] = r end
+            end
+        end
+    end
+    return out
+end
+
+---------------------------------------------------------------------------
+-- Sacs : piles disponibles et répartition dans les pièces jointes
+---------------------------------------------------------------------------
+function Data.BagStacks(itemID)
+    local out = {}
+    local last = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+    for bag = 0, last do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.itemID == itemID and not info.isLocked and not info.isBound then
+                out[#out + 1] = { bag = bag, slot = slot, count = info.stackCount or 1 }
+            end
+        end
+    end
+    return out
+end
+
+-- Choisit les piles à joindre pour obtenir exactement `need` objets.
+-- Piles entières d'abord (les plus grosses), puis une seule pile scindée pour le reste.
+-- Renvoie la liste des prises, ou nil si les sacs n'en contiennent pas assez.
+function Data.Allocate(stacks, need)
+    local total = 0
+    for _, s in ipairs(stacks) do total = total + s.count end
+    if total < need then return nil end
+    local sorted = {}
+    for i, s in ipairs(stacks) do sorted[i] = s end
+    table.sort(sorted, function(a, b) return a.count > b.count end)
+    local picks, used, remaining = {}, {}, need
+    for i, s in ipairs(sorted) do
+        if remaining <= 0 then break end
+        if s.count <= remaining then
+            picks[#picks + 1] = { bag = s.bag, slot = s.slot, count = s.count, split = false }
+            used[i] = true
+            remaining = remaining - s.count
+        end
+    end
+    if remaining > 0 then
+        local best
+        for i = #sorted, 1, -1 do
+            if not used[i] and sorted[i].count > remaining then best = sorted[i] break end
+        end
+        if not best then return nil end
+        picks[#picks + 1] = { bag = best.bag, slot = best.slot, count = remaining, split = true }
+    end
+    return picks
+end
+
+-- Découpe une liste de prises en courriers de `max` pièces jointes
+function Data.SplitMails(picks, max)
+    max = max or 12
+    local mails = {}
+    for i, p in ipairs(picks) do
+        local m = math.floor((i - 1) / max) + 1
+        mails[m] = mails[m] or {}
+        table.insert(mails[m], p)
+    end
+    if #mails == 0 then mails[1] = {} end
+    return mails
+end

@@ -1,0 +1,454 @@
+-- Banc d'essai hors jeu : plusieurs clients simulés qui s'échangent des messages d'addon.
+local ADDON_DIR = arg[1] or "ComptoirDeGuilde"
+local FILES = { "Core.lua", "Serialize.lua", "Comm.lua", "Data.lua", "Scanner.lua", "Orders.lua", "Mail.lua" }
+
+local fails, passes = 0, 0
+local function check(cond, msg)
+    if cond then passes = passes + 1 else fails = fails + 1; print("ÉCHEC : " .. msg) end
+end
+
+---------------------------------------------------------------------------
+-- Horloge virtuelle et planificateur
+---------------------------------------------------------------------------
+local now = 0
+local timers = {}
+local function schedule(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
+local function advance(sec)
+    local target = now + sec
+    while true do
+        table.sort(timers, function(a, b) return a.at < b.at end)
+        local t = timers[1]
+        if not t or t.at > target then break end
+        table.remove(timers, 1)
+        now = t.at
+        t.fn()
+    end
+    now = target
+end
+
+---------------------------------------------------------------------------
+-- Bus de guilde
+---------------------------------------------------------------------------
+local clients = {}
+local sentCount = {}
+local function deliver(from, prefix, text, channel)
+    sentCount[from.short] = (sentCount[from.short] or 0) + 1
+    for _, c in ipairs(clients) do
+        if c ~= from and c.online then
+            c.fire("CHAT_MSG_ADDON", prefix, text, channel, from.short)
+        end
+    end
+end
+
+local ITEMS = { [2589] = "Étoffe de lin", [2996] = "Rouleau d'étoffe de lin", [2568] = "Robe de lin brune", [2320] = "Fil grossier" }
+
+---------------------------------------------------------------------------
+-- Création d'un client
+---------------------------------------------------------------------------
+local function newClient(short, opts)
+    opts = opts or {}
+    local c = { short = short, name = short .. "-Forever", online = true, prints = {}, savedDB = opts.db }
+    local frames = {}
+    local env = {}
+    setmetatable(env, { __index = _G })
+    env._G = env
+    env.wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
+    env.tinsert = table.insert
+    env.time = function() return 1800000000 + math.floor(now) end
+    env.GetServerTime = env.time
+    env.GetTime = function() return now end
+    env.CreateFrame = function()
+        local f = { events = {}, scripts = {} }
+        function f:RegisterEvent(e) self.events[e] = true end
+        function f:SetScript(k, fn) self.scripts[k] = fn end
+        frames[#frames + 1] = f
+        return f
+    end
+    env.C_Timer = {
+        After = function(d, fn) schedule(d, fn) end,
+        NewTicker = function(d, fn)
+            local tk = { cancelled = false }
+            local function loop() if not tk.cancelled then fn() schedule(d, loop) end end
+            schedule(d, loop)
+            return tk
+        end,
+    }
+    env.date = os.date
+    env.geterrorhandler = function() return function(e)
+        if tostring(e):find("de test") or tostring(e):find("autre erreur") then return end   -- erreurs volontaires
+        print("ERREUR LUA (" .. short .. ") : " .. tostring(e)) fails = fails + 1
+    end end
+    env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) table.insert(c.prints, m) end }
+    env.SLASH_ATELIERDEGUILDE1 = nil
+    env.SlashCmdList = {}
+    env.StaticPopupDialogs = {}
+    env.RAID_CLASS_COLORS = {}
+    env.PlaySound = function() end
+    env.SOUNDKIT = {}
+    env.InCombatLockdown = function() return false end
+    env.IsInGuild = function() return true end
+    env.GetGuildInfo = function() return "Les Kobolds" end
+    env.GetNormalizedRealmName = function() return "" end
+    env.UnitName = function() return short end
+    env.UnitClass = function() return "Mage", opts.class or "MAGE" end
+    env.Ambiguate = function(n) return (n:gsub("%-.*$", "")) end
+    env.GetNumGuildMembers = function() return 4 end
+    local roster = { "Alice Durand", "Bob Martin", "Carole Petit", "Unit Test" }
+    env.GetGuildRosterInfo = function(i)
+        local first = roster[i]:match("^%S+")
+        return roster[i], "", 0, 60, "Mage", "", "", "", true, 0, "MAGE", 0, 0, false, false, 0, "G-" .. first
+    end
+    env.UnitGUID = function() return "G-" .. short end
+    env.C_GuildInfo = { GuildRoster = function() schedule(0.5, function() c.fire("GUILD_ROSTER_UPDATE") end) end }
+    env.C_ChatInfo = {
+        RegisterAddonMessagePrefix = function() end,
+        SendAddonMessage = function(prefix, text, channel)
+            assert(#text <= 255, "message trop long : " .. #text)
+            if c.online then deliver(c, prefix, text, channel) end
+            return 0
+        end,
+    }
+    env.C_Item = {
+        GetItemNameByID = function(id) return ITEMS[id] end,
+        RequestLoadItemDataByID = function() end,
+        GetItemIconByID = function() return 134400 end,
+        GetItemQualityByID = function() return 1 end,
+        GetItemCount = function(id) return (opts.bags or {})[id] or 0 end,
+    }
+    local stacks = {}
+    for id, n in pairs(opts.bags or {}) do stacks[#stacks + 1] = { itemID = id, stackCount = n } end
+    env.NUM_BAG_SLOTS = 4
+    env.C_Container = {
+        GetContainerNumSlots = function(bag) return bag == 0 and 16 or 0 end,
+        GetContainerItemInfo = function(bag, slot) return bag == 0 and stacks[slot] or nil end,
+    }
+    env.Enum = { CraftingReagentType = { Basic = 1 }, SendAddonMessageResult = { Success = 0 } }
+    -- Métiers : seul un artisan « connaît » les recettes via l'API ; les autres doivent les demander
+    local recipes = opts.recipes or {}
+    env.C_TradeSkillUI = {
+        IsTradeSkillReady = function() return true end,
+        IsTradeSkillLinked = function() return false end,
+        IsTradeSkillGuild = function() return false end,
+        GetBaseProfessionInfo = function() return { professionID = 197, professionName = "Couture" } end,
+        GetAllRecipeIDs = function() local t = {} for id in pairs(recipes) do t[#t + 1] = id end return t end,
+        GetRecipeInfo = function(id) return recipes[id] and { learned = true } or nil end,
+        GetRecipeSchematic = function(id)
+            local r = recipes[id]
+            if not r then return nil end
+            local slots = {}
+            for _, g in ipairs(r.reag) do
+                slots[#slots + 1] = { reagentType = 1, quantityRequired = g[2], reagents = { { itemID = g[1] } } }
+            end
+            return { name = r.name, outputItemID = r.out, quantityMin = 1, reagentSlotSchematics = slots }
+        end,
+    }
+    env.GetProfessions = function() if opts.recipes then return 1 end return nil end
+    env.GetProfessionInfo = function() return "Couture", 136249, 150, 300, 0, 0, 197 end
+
+    env.AtelierDeGuildeDB = opts.db
+    local ns = {}
+    for _, file in ipairs(FILES) do
+        local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
+        setfenv(chunk, env)
+        chunk("ComptoirDeGuilde", ns)
+    end
+    c.ns, c.env = ns, env
+    c.fire = function(event, ...)
+        for _, f in ipairs(frames) do
+            if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+        end
+    end
+    c.login = function()
+        c.fire("ADDON_LOADED", "ComptoirDeGuilde")
+        c.fire("PLAYER_LOGIN")
+    end
+    clients[#clients + 1] = c
+    return c
+end
+
+---------------------------------------------------------------------------
+-- 1. Tests unitaires des fonctions pures
+---------------------------------------------------------------------------
+local U = newClient("Unit")
+U.online = false
+local ns = U.ns
+check(ns.ToB36(0) == "0" and ns.FromB36(ns.ToB36(1800000123)) == 1800000123, "base 36 aller-retour")
+check(ns.Fold("Épée Œuf Ça") == "epee oeuf ca", "repli des accents : " .. ns.Fold("Épée Œuf Ça"))
+local packed = ns.PackReagents({ { 2589, 3 }, { 2320, 1 } })
+local un = ns.UnpackReagents(packed)
+check(#un == 2 and un[1][1] == 2589 and un[1][2] == 3 and un[2][1] == 2320, "composants aller-retour")
+local sample = { n = "Élodie-Forever", v = 1800000000, p = { [197] = { n = "Couture", s = 150, m = 300, r = "a1,b2" } },
+    note = "pipe | caret ^ tilde ~ \n fin", flag = true, neg = -5, frac = 0.25 }
+local back = ns.Ser.Decode(ns.Ser.Encode(sample))
+check(back and back.n == sample.n and back.v == sample.v and back.p[197].n == "Couture" and back.note == sample.note
+    and back.flag == true and back.neg == -5 and back.frac == 0.25, "sérialisation aller-retour")
+check(ns.Ser.Decode("^T^Sa") == nil, "message tronqué rejeté")
+-- découpage sans couper un caractère UTF-8
+local long = string.rep("é", 400) .. "fin"
+local parts = ns.Ser.Split(long)
+local asm = ns.Ser.NewAssembler()
+local out
+for _, p in ipairs(parts) do
+    check(#p <= 250, "morceau trop long")
+    local b = p:byte(2)
+    check(not (b and b >= 128 and b < 192), "morceau qui commence au milieu d'un caractère")
+    out = asm("x", p) or out
+end
+check(out == long, "réassemblage du texte découpé")
+-- répartition des piles
+local A = ns.Data.Allocate
+local picks = A({ { bag = 0, slot = 1, count = 20 }, { bag = 0, slot = 2, count = 20 }, { bag = 0, slot = 3, count = 5 } }, 23)
+local total, splits = 0, 0
+for _, p in ipairs(picks) do total = total + p.count if p.split then splits = splits + 1 end end
+check(total == 23 and #picks == 2 and splits == 1, "répartition 23 sur 20/20/5")
+check(A({ { bag = 0, slot = 1, count = 4 } }, 5) == nil, "répartition impossible détectée")
+local exact = A({ { bag = 0, slot = 1, count = 7 }, { bag = 1, slot = 1, count = 5 } }, 5)
+check(#exact == 1 and not exact[1].split and exact[1].count == 5, "pile exacte préférée")
+local many = {}
+for i = 1, 30 do many[i] = { bag = 0, slot = i } end
+local mails = ns.Data.SplitMails(many, 12)
+check(#mails == 3 and #mails[1] == 12 and #mails[3] == 6, "découpage en courriers de 12 pièces jointes")
+check(ns.Orders.ParseSubject("[Comptoir] #AB2CD Robe de lin x2") == "AB2CD", "lecture de l'objet du courrier")
+check(ns.Orders.ParseSubject("[Atelier] #XY3ZW Robe") == "XY3ZW", "anciens courriers [Atelier] toujours reconnus")
+
+---------------------------------------------------------------------------
+-- 2. Scénario de guilde
+---------------------------------------------------------------------------
+local RECIPES = {
+    [2385] = { name = "Robe de lin brune", out = 2568, reag = { { 2996, 3 }, { 2320, 1 } } },
+    [2963] = { name = "Rouleau d'étoffe de lin", out = 2996, reag = { { 2589, 2 } } },
+}
+local alice = newClient("Alice Durand", { recipes = RECIPES, class = "PRIEST" })
+local bob = newClient("Bob", { bags = { [2996] = 6, [2320] = 2 } })
+alice.login(); bob.login()
+advance(20)
+bob.fire("GUILD_ROSTER_UPDATE")
+advance(2)
+check(bob.ns.Data.rosterCount == 4 and bob.ns.me == "Bob Martin", "nom complet du joueur trouvé dans la liste de guilde (" .. tostring(bob.ns.me) .. ")")
+check(bob.ns.Data.InGuild("Alice Durand") and bob.ns.Data.Canon("Alice") == "Alice Durand" and bob.ns.Data.Canon("Alice-Royaume") == "Alice Durand", "prénom seul résolu en nom complet")
+check(bob.ns.MailName("Alice Durand") == "Alice Durand", "le courrier utilise le nom complet")
+
+-- Alice ouvre sa fenêtre de Couture : scan et publication
+alice.fire("TRADE_SKILL_SHOW")
+advance(30)
+local ap = bob.ns.G and bob.ns.G.profiles["Alice Durand"]
+check(ap ~= nil and ap.p[197] and ap.p[197].n == "Couture", "Bob reçoit le profil d'Alice")
+local n = ap and #bob.ns.UnpackIDs(ap.p[197].r) or 0
+check(n == 2, "le profil contient 2 recettes (" .. n .. ")")
+
+-- Bob ne sait pas résoudre les recettes localement : il les demande à la guilde
+bob.ns.Data.RecipeName(2385)
+bob.ns.Data.RecipeName(2963)
+advance(30)
+check(bob.ns.db.recipes[2385] and bob.ns.db.recipes[2385].o == 2568, "Bob a reçu le détail de la recette par la guilde")
+check(bob.ns.Data.RecipeName(2385) == "Robe de lin brune", "nom de recette résolu par l'objet produit")
+local found = bob.ns.Data.SearchRecipes("robe", nil)
+check(#found == 1 and found[1].rid == 2385, "recherche « robe » dans le catalogue")
+found = bob.ns.Data.SearchRecipes("ETOFFE", nil)
+check(#found == 1 and found[1].rid == 2963, "recherche insensible à la casse et aux accents")
+found = bob.ns.Data.SearchRecipes("alice", nil)
+check(#found == 2, "recherche par nom d'artisan")
+
+-- Carole arrive plus tard : elle récupère le profil d'Alice, sans doublon d'envoi
+local before = sentCount["Bob"] or 0
+local carole = newClient("Carole")
+carole.login()
+advance(60)
+check(carole.ns.G.profiles["Alice Durand"] ~= nil, "Carole récupère le profil d'Alice à sa connexion")
+check((sentCount["Bob"] or 0) - before <= 2, "Bob n'a pas renvoyé un profil déjà diffusé (" .. ((sentCount["Bob"] or 0) - before) .. " messages)")
+
+-- Bob commande une robe à Alice (le courrier est simulé comme envoyé)
+local d = bob.ns.Orders.NewDraft(2385, "Alice Durand", 2, 5000, "pas pressé", { { 2996, 6 }, { 2320, 2 } })
+local o = bob.ns.Orders.CreateFromDraft(d)
+advance(10)
+local ao = alice.ns.G.orders[o.id]
+check(ao ~= nil and ao.s == "sent" and ao.q == 2 and ao.m == 5000 and ao.n == "pas pressé", "Alice reçoit la commande")
+local notified = false
+for _, m in ipairs(alice.prints) do if m:find("Nouvelle commande", 1, true) then notified = true end end
+check(notified, "Alice est prévenue dans le chat")
+check(alice.ns.Orders.IncomingActive() == 1, "compteur de commandes à fabriquer")
+check(#bob.ns.MyDrafts() == 0, "le brouillon disparaît une fois la commande envoyée")
+check(alice.ns.Orders.UnseenCount("t") == 1, "nouvelle commande signalée comme non consultée chez l'artisan")
+check(bob.ns.Orders.UnseenCount() == 0, "le client ne voit pas sa propre commande comme une nouveauté")
+alice.ns.Orders.MarkSeen(ao)
+check(alice.ns.Orders.UnseenCount() == 0, "la nouveauté disparaît une fois la commande consultée")
+check(bob.ns.Orders.Subject(bob.ns.G.orders[o.id]):find("^%[Comptoir%] #") ~= nil, "objet du courrier en [Comptoir]")
+
+check(not bob.ns.Orders.Can(bob.ns.G.orders[o.id], "accepted"), "le client ne peut pas accepter sa propre commande")
+alice.ns.Orders.SetStatus(ao, "accepted")
+advance(10)
+check(bob.ns.G.orders[o.id].s == "accepted", "Bob voit la commande acceptée")
+check(bob.ns.Orders.UnseenCount("f") == 1, "acceptation signalée comme nouveauté chez le client")
+check(alice.ns.Orders.UnseenCount() == 0, "l'artisan ne voit pas sa propre action comme une nouveauté")
+alice.ns.Orders.SetStatus(ao, "delivered")
+advance(10)
+check(bob.ns.G.orders[o.id].s == "delivered", "Bob voit la commande livrée")
+bob.ns.Orders.SetStatus(bob.ns.G.orders[o.id], "done")
+advance(10)
+check(alice.ns.G.orders[o.id].s == "done", "Alice voit la commande terminée")
+
+-- Commande passée pendant qu'Alice est hors ligne
+alice.online = false
+local d2 = bob.ns.Orders.NewDraft(2963, "Alice Durand", 1, 0, "", {})
+local o2 = bob.ns.Orders.CreateFromDraft(d2)
+advance(10)
+check(alice.ns.G.orders[o2.id] == nil, "Alice hors ligne ne reçoit rien")
+-- Alice se reconnecte (même sauvegarde)
+alice.online = true
+local savedDB = alice.env.AtelierDeGuildeDB
+alice.online = false
+local alice2 = newClient("Alice Durand", { recipes = RECIPES, class = "PRIEST", db = savedDB })
+alice2.login()
+advance(60)
+check(alice2.ns.G.orders[o2.id] ~= nil and alice2.ns.G.orders[o2.id].s == "sent", "Alice reçoit à sa connexion la commande passée en son absence")
+check(alice2.ns.G.orders[o.id] ~= nil, "Alice garde l'historique après reconnexion")
+
+-- Données d'une ancienne version enregistrées sous un prénom seul
+bob.ns.G.profiles["Carole"] = { v = 5, c = "MAGE", p = { [185] = { n = "Cuisine", s = 10, m = 75, r = "1" } } }
+bob.fire("GUILD_ROSTER_UPDATE")
+advance(2)
+check(bob.ns.G.profiles["Carole"] == nil and bob.ns.G.profiles["Carole Petit"] ~= nil, "profil « Carole » renommé en « Carole Petit »")
+check(alice2.ns.me == "Alice Durand", "nom complet retrouvé après reconnexion")
+
+-- Journal : erreurs et infos techniques hors du chat, notifications désactivables
+local nPrints = #carole.prints
+carole.ns.Error("erreur de test")
+carole.ns.Info("info technique de test")
+check(#carole.prints == nPrints, "erreurs et infos techniques absentes du chat par défaut")
+local found = 0
+for _, e in ipairs(carole.ns.db.log) do if e.m == "erreur de test" or e.m == "info technique de test" then found = found + 1 end end
+check(found == 2, "erreurs et infos techniques écrites dans le journal")
+carole.ns.db.settings.notify = false
+carole.ns.Notify("notification de test")
+check(#carole.prints == nPrints, "notifications coupées quand l'option est désactivée")
+carole.ns.db.settings.verbose = true
+carole.ns.Error("autre erreur")
+check(#carole.prints == nPrints + 1, "mode verbeux : erreur affichée dans le chat")
+for i = 1, 350 do carole.ns.Info("ligne " .. i) end
+check(#carole.ns.db.log == 300, "journal limité à 300 lignes")
+
+-- Un message d'un autre protocole est ignoré
+local okBefore = fails
+carole.fire("CHAT_MSG_ADDON", "AtelierG", "AP9^T^E", "GUILD", "Zed-Forever")
+check(fails == okBefore, "message d'une autre version ignoré sans erreur")
+
+
+---------------------------------------------------------------------------
+-- 3. Fumée de l'interface : faux moteur de frames qui exécute build/update
+---------------------------------------------------------------------------
+local function UISmoke(c)
+    local env, ns = c.env, c.ns
+    local newMock
+    local RET = {
+        GetText = function() return "" end, GetHeight = function() return 400 end, GetWidth = function() return 300 end,
+        IsShown = function() return true end, IsEnabled = function() return true end, GetChecked = function() return false end,
+        GetCenter = function() return 0, 0 end, GetEffectiveScale = function() return 1 end, GetName = function() return "Mock" end,
+    }
+    local function member(key)
+        local m = newMock()
+        getmetatable(m).__call = function(_, obj, ...)
+            if RET[key] then return RET[key]() end
+            if key == "SetDataProvider" and obj.view then
+                obj.rows = {}
+                for _, item in ipairs(...) do
+                    local row = newMock()
+                    obj.rows[#obj.rows + 1] = row
+                    obj.view.init(row, item)
+                end
+                return
+            end
+            if key == "ForEachFrame" then
+                local fn = ...
+                for _, row in ipairs(obj.rows or {}) do fn(row) end
+                return
+            end
+            if key == "SetElementInitializer" then local _, init = ... obj.init = init return end
+            if key == "SetScript" or key == "HookScript" then
+                local name, fn = ...
+                obj.scripts = obj.scripts or {}
+                obj.scripts[name] = fn
+                return
+            end
+            return newMock()
+        end
+        return m
+    end
+    newMock = function()
+        local o = {}
+        return setmetatable(o, { __index = function(t, k)
+            local m = member(k)
+            rawset(t, k, m)
+            return m
+        end })
+    end
+    env.CreateFrame = function() return newMock() end
+    env.UIParent = newMock()
+    env.MailFrame = newMock()
+    env.Minimap = newMock()
+    env.GameTooltip = newMock()
+    env.GameTooltip_Hide = function() end
+    env.UISpecialFrames = {}
+    env.ITEM_QUALITY_COLORS = { [1] = { r = 1, g = 1, b = 1 } }
+    env.GetMoney = function() return 1000000 end
+    env.GetMoneyString = function(v) return tostring(v) .. "c" end
+    env.GameFontNormal, env.GameFontHighlight = {}, {}
+    env.PanelTemplates_SetNumTabs = function() end
+    env.PanelTemplates_SetTab = function() end
+    env.PanelTemplates_TabResize = function() end
+    env.CreateScrollBoxListLinearView = function() return newMock() end
+    env.CreateDataProvider = function(items) return items end
+    env.ScrollUtil = { InitScrollBoxListWithScrollBar = function(box, bar, view) box.view = view end }
+    env.StaticPopup_Show = function() end
+    env.ATTACHMENTS_MAX_SEND = 12
+    env.GetProfessions = env.GetProfessions
+    for _, file in ipairs({ "UI/Widgets.lua", "UI/MainFrame.lua", "UI/Catalog.lua", "UI/Composer.lua", "UI/OrdersTab.lua", "UI/ProfessionsTab.lua", "UI/MailPanel.lua", "UI/Journal.lua", "UI/Minimap.lua" }) do
+        local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
+        setfenv(chunk, env)
+        chunk("ComptoirDeGuilde", ns)
+    end
+    local function try(label, fn)
+        local ok, err = pcall(fn)
+        check(ok, label .. " : " .. tostring(err))
+    end
+    try("ouverture de la fenêtre", function() ns.UI.Show() end)
+    local cat = ns.UI.pages.catalog
+    try("catalogue, vue Objets", function() cat:Refresh() end)
+    try("catalogue, sélection d'une recette", function() cat.selRid = 2385 cat:Refresh() end)
+    try("catalogue, vue Artisans", function() cat.mode = "members" cat.selMember = "Alice Durand" cat:Refresh() end)
+    try("catalogue, mise à jour légère", function() cat:Repaint() end)
+    try("catalogue, vue Objets puis mise à jour légère", function() cat.mode = "items" cat:Refresh() cat:Repaint() cat.mode = "members" end)
+    try("onglet Mes commandes", function() ns.UI.Show("placed") end)
+    try("Mes commandes, mise à jour légère", function() ns.UI.pages.placed:Repaint() end)
+    try("onglet À fabriquer", function() ns.UI.Show("incoming") end)
+    try("onglet Mes métiers", function() ns.UI.Show("profs") end)
+    try("panneau de commande", function() ns.Composer.Open(2385, "Alice Durand") end)
+    try("panneau de commande, rafraîchi", function() ns.Composer.Refresh() end)
+    for _, o in pairs(ns.G.orders) do
+        for _, role in ipairs({ "placed", "incoming" }) do
+            try("détail de commande " .. o.s .. " (" .. role .. ")", function() ns.UI.pages[role]:SelectID(o.id) end)
+        end
+    end
+    ns.Orders.NewDraft(2963, "Alice Durand", 3, 0, "", { { 2589, 6 } })
+    try("brouillon dans Mes commandes", function() ns.UI.Show("placed") end)
+    ns.Mail.atMailbox = true
+    try("panneau de boîte aux lettres (liste)", function() ns.MailPanel.Refresh() end)
+    ns.Mail.job = { kind = "order", id = ns.MyDrafts()[1].id, to = "Alice Durand", picks = { { itemID = 2589, count = 6 } },
+        part = 1, parts = 2, money = 500, busy = false, toOK = true, itemsOK = true, ready = true }
+    try("panneau de boîte aux lettres (préparation)", function() ns.MailPanel.Refresh() end)
+    ns.Mail.job = nil
+    ns.Mail.atMailbox = false
+    try("bouton de minicarte", function() ns.Fire("GUILD_READY") end)
+    try("fenêtre du journal", function() ns.Journal.Show() end)
+    try("diagnostic", function() ns.Debug() end)
+    try("commandes slash", function()
+        for _, m in ipairs({ "journal", "verbeux", "verbeux", "debug", "scan" }) do env.SlashCmdList.COMPTOIRDEGUILDE(m) end
+    end)
+end
+UISmoke(bob)
+UISmoke(alice2)
+
+local before = #bob.prints
+bob.ns.Debug()
+for i = before + 1, #bob.prints do print("  " .. bob.prints[i]) end
+print(("%d vérifications réussies, %d échecs"):format(passes, fails))
+os.exit(fails == 0 and 0 or 1)
