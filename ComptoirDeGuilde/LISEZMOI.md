@@ -1,4 +1,4 @@
-# Le Comptoir de Guilde 0.1.9
+# Le Comptoir de Guilde 0.1.10
 
 Addon WoW Forever : qui fabrique quoi dans la guilde, et commandes aux artisans par courrier.
 (Anciennement « Atelier de Guilde ».)

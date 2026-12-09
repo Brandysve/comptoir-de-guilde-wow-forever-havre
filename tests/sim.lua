@@ -303,6 +303,11 @@ advance(60)
 check(alice2.ns.G.orders[o2.id] ~= nil and alice2.ns.G.orders[o2.id].s == "sent", "Alice reçoit à sa connexion la commande passée en son absence")
 check(alice2.ns.G.orders[o.id] ~= nil, "Alice garde l'historique après reconnexion")
 
+-- Icônes de métier : celle du jeu en priorité, puis le tableau (Pêche, Dépeçage), jamais le point d'interrogation
+check(bob.ns.Data.ProfIcon(197) == 136249, "icône de Couture fournie par le jeu via le profil")
+check(bob.ns.Data.ProfIcon(356):find("Trade_Fishing") ~= nil, "icône de Pêche")
+check(bob.ns.Data.ProfIcon(393):find("Pelt") ~= nil, "icône de Dépeçage")
+
 -- Données d'une ancienne version enregistrées sous un prénom seul
 bob.ns.G.profiles["Carole"] = { v = 5, c = "MAGE", p = { [185] = { n = "Cuisine", s = 10, m = 75, r = "1" } } }
 bob.fire("GUILD_ROSTER_UPDATE")

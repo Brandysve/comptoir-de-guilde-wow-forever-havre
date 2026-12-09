@@ -1,7 +1,7 @@
 -- Le Comptoir de Guilde : noyau (espace de noms, base de données, événements, utilitaires)
 local ADDON, ns = ...
 
-ns.VERSION = "0.1.9"
+ns.VERSION = "0.1.10"
 ns.PROTOCOL = "1"
 
 ---------------------------------------------------------------------------

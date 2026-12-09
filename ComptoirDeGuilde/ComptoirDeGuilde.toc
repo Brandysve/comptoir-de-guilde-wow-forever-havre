@@ -2,7 +2,7 @@
 ## Title: Le Comptoir de Guilde
 ## Notes: Métiers de guilde : qui fabrique quoi, et commandes aux artisans par courrier.
 ## Author: Brandon
-## Version: 0.1.9
+## Version: 0.1.10
 ## SavedVariables: AtelierDeGuildeDB
 ## IconTexture: Interface\AddOns\ComptoirDeGuilde\Media\MinimapIcon
 ## AddonCompartmentFunc: ComptoirDeGuilde_OnCompartmentClick

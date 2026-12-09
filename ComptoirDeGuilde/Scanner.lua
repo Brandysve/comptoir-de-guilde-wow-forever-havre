@@ -73,12 +73,13 @@ function Scanner.Scan()
     end
     ns.MyChar().scans[key] = ns.Now()
 
+    local icon = info and info.icon
     local cur = prof.p[key]
-    if cur and cur.r == packed and cur.s == skill and cur.m == max and cur.n == name then
+    if cur and cur.r == packed and cur.s == skill and cur.m == max and cur.n == name and cur.i == icon then
         ns.Changed("DATA_CHANGED")
         return
     end
-    prof.p[key] = { n = name, s = skill, m = max, r = packed }
+    prof.p[key] = { n = name, s = skill, m = max, r = packed, i = icon }
     prof.c = ns.myClass
     prof.v = ns.Now()
     ns.Data.Invalidate()
@@ -102,8 +103,8 @@ function Scanner.Prune()
     -- met aussi à jour les niveaux de compétence sans rouvrir le métier
     for k, inf in pairs(mine) do
         local p = prof.p[k]
-        if p and (p.s ~= inf.skill or p.m ~= inf.max) then
-            p.s, p.m = inf.skill, inf.max
+        if p and (p.s ~= inf.skill or p.m ~= inf.max or p.i ~= inf.icon) then
+            p.s, p.m, p.i = inf.skill, inf.max, inf.icon
             changed = true
         end
     end

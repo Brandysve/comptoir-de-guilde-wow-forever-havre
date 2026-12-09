@@ -20,9 +20,16 @@ Data.PROF = {
     [129] = { icon = "Interface\\Icons\\Spell_Holy_SealOfSacrifice", order = 9 },
     [755] = { icon = "Interface\\Icons\\INV_Misc_Gem_01", order = 10 },
     [773] = { icon = "Interface\\Icons\\INV_Inscription_Tradeskill01", order = 11 },
+    [356] = { icon = "Interface\\Icons\\Trade_Fishing", order = 12 },
+    [182] = { icon = "Interface\\Icons\\Trade_Herbalism", order = 13 },
+    [393] = { icon = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", order = 14 },
 }
 
+-- Icône d'un métier : celle que le jeu a fournie à l'artisan lors de son scan (la plus sûre),
+-- sinon le tableau ci-dessus, sinon le point d'interrogation.
 function Data.ProfIcon(k)
+    local fromGame = Data.Index().icons[k]
+    if fromGame then return fromGame end
     local p = Data.PROF[k]
     return p and p.icon or "Interface\\Icons\\INV_Misc_QuestionMark"
 end
@@ -278,12 +285,13 @@ function Data.Invalidate() index = nil end
 
 function Data.Index()
     if index then return index end
-    index = { byRecipe = {}, list = {}, profs = {} }
+    index = { byRecipe = {}, list = {}, profs = {}, icons = {} }
     if not ns.G then return index end
     for name, p in pairs(ns.G.profiles) do
         if type(p.p) == "table" and Data.InGuild(name) then
             for k, prof in pairs(p.p) do
                 index.profs[k] = index.profs[k] or prof.n
+                if prof.i and not index.icons[k] then index.icons[k] = prof.i end
                 for _, rid in ipairs(ns.UnpackIDs(prof.r)) do
                     local e = index.byRecipe[rid]
                     if not e then
