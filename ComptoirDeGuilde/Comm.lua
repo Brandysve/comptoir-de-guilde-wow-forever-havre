@@ -1,5 +1,6 @@
 -- Le Comptoir de Guilde : messages d'addon (file d'envoi limitée, réception) et synchronisation
 local _, ns = ...
+local L = ns.L
 
 local Comm = {}
 ns.Comm = Comm
@@ -83,7 +84,7 @@ local function Process(full, sender, channel)
         if not warnedVersion and tonumber(proto) and tonumber(proto) > tonumber(ns.PROTOCOL) then
             warnedVersion = true
             ns.newerVersion = true
-            ns.Info("Un membre utilise une version plus récente de l'addon.")
+            ns.Info(L["Un membre utilise une version plus récente de l'addon."])
         end
         return
     end

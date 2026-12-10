@@ -1,5 +1,6 @@
 -- Le Comptoir de Guilde : onglet Catalogue (vue Objets et vue Artisans)
 local _, ns = ...
+local L = ns.L
 local W, Data = ns.W, ns.Data
 
 ns.UI.Register("catalog", function(page)
@@ -20,12 +21,12 @@ ns.UI.Register("catalog", function(page)
     chips:SetPoint("LEFT", search, "RIGHT", 12, 0)
     chips.pool = {}
 
-    local modeItems = W.Button(page, "Objets", 84, 22)
-    local modeMembers = W.Button(page, "Artisans", 84, 22)
+    local modeItems = W.Button(page, L["Objets"], 84, 22)
+    local modeMembers = W.Button(page, L["Artisans"], 84, 22)
     modeMembers:SetPoint("TOPRIGHT", -14, -32)
     modeItems:SetPoint("RIGHT", modeMembers, "LEFT", -4, 0)
-    W.SetTooltip(modeItems, "Objets", "Chercher ce que la guilde sait fabriquer.")
-    W.SetTooltip(modeMembers, "Artisans", "Parcourir les membres et toutes leurs recettes.")
+    W.SetTooltip(modeItems, L["Objets"], L["Chercher ce que la guilde sait fabriquer."])
+    W.SetTooltip(modeMembers, L["Artisans"], L["Parcourir les membres et toutes leurs recettes."])
 
     ---------------------------------------------------------------------
     -- Panneaux
@@ -85,12 +86,12 @@ ns.UI.Register("catalog", function(page)
                 row.name:SetText(name)
                 row.name:SetTextColor(Data.RecipeColor(d.rid))
             else
-                row.name:SetText("Chargement…")
+                row.name:SetText(L["Chargement…"])
                 row.name:SetTextColor(0.5, 0.5, 0.5)
             end
             local n = #d.entry.crafters
-            local sub = ("%s · %d artisan%s"):format(Data.ProfName(d.prof), n, n > 1 and "s" or "")
-            if d.online > 0 then sub = sub .. (" · |cff%s%d en ligne|r"):format(W.GREEN, d.online) end
+            local sub = (L["%s · %d artisan%s"]):format(Data.ProfName(d.prof), n, n > 1 and "s" or "")
+            if d.online > 0 then sub = sub .. (L[" · |cff%s%d en ligne|r"]):format(W.GREEN, d.online) end
             row.sub:SetText(sub)
             row.dot:Hide()
             row.sel:SetShown(page.selRid == d.rid)
@@ -103,7 +104,7 @@ ns.UI.Register("catalog", function(page)
                 row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
                 row.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
             end
-            row.name:SetText(ns.ColoredName(d.name) .. (d.name == ns.me and " |cff9d9d9d(vous)|r" or ""))
+            row.name:SetText(ns.ColoredName(d.name) .. (d.name == ns.me and L[" |cff9d9d9d(vous)|r"] or ""))
             row.name:SetTextColor(1, 1, 1)
             local parts = {}
             for k, prof in pairs(p.p) do
@@ -147,7 +148,7 @@ ns.UI.Register("catalog", function(page)
     rv.sub:SetPoint("TOPLEFT", rv.name, "BOTTOMLEFT", 0, -4)
     rv.sub:SetTextColor(0.7, 0.7, 0.7)
 
-    rv.reagHeader = W.Header(rv, "Composants")
+    rv.reagHeader = W.Header(rv, L["Composants"])
     rv.reagHeader:SetPoint("TOPLEFT", 14, -70)
     rv.reagRows = {}
     for i = 1, 10 do
@@ -170,7 +171,7 @@ ns.UI.Register("catalog", function(page)
         rv.reagRows[i] = r
     end
 
-    rv.crafterHeader = W.Header(rv, "Artisans")
+    rv.crafterHeader = W.Header(rv, L["Artisans"])
     rv.crafterArea = CreateFrame("Frame", nil, rv)
     rv.crafterArea:SetPoint("BOTTOMRIGHT", -4, 4)
 
@@ -181,9 +182,9 @@ ns.UI.Register("catalog", function(page)
         row.sub = W.Text(row, "GameFontHighlightSmall")
         row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -2)
         row.sub:SetTextColor(0.62, 0.62, 0.62)
-        row.btn = W.Button(row, "Commander", 104, 22)
+        row.btn = W.Button(row, L["Commander"], 104, 22)
         row.btn:SetPoint("RIGHT", -6, 0)
-        row.you = W.Text(row, "GameFontDisableSmall", "Vous", "RIGHT")
+        row.you = W.Text(row, "GameFontDisableSmall", L["Vous"], "RIGHT")
         row.you:SetPoint("RIGHT", -14, 0)
         row.btn:SetScript("OnClick", function(self)
             local d = self:GetParent().data
@@ -196,7 +197,7 @@ ns.UI.Register("catalog", function(page)
         row.name:SetText(ns.ColoredName(d.name))
         row.sub:SetText(("%s · %s %s"):format(Data.StatusText(d.name), Data.ProfName(d.prof), Data.SkillText(d)))
         local me = d.name == ns.me
-        row.btn:SetText(Data.IsLock(d.rid) and "Chuchoter" or "Commander")
+        row.btn:SetText(Data.IsLock(d.rid) and L["Chuchoter"] or L["Commander"])
         row.btn:SetShown(not me)
         row.you:SetShown(me)
     end)
@@ -205,14 +206,14 @@ ns.UI.Register("catalog", function(page)
         local e = Data.Index().byRecipe[rid]
         if not e then return false end
         rv.icon:SetTexture(Data.RecipeIcon(rid, e.prof))
-        rv.name:SetText(Data.RecipeName(rid) or "Chargement…")
+        rv.name:SetText(Data.RecipeName(rid) or L["Chargement…"])
         rv.name:SetTextColor(Data.RecipeColor(rid))
         local r = Data.Recipe(rid)
         local lock = Data.IsLock(rid)
-        local produced = lock and "voleurs de la guilde"
-            or ((r and r.o and r.o > 0) and ("produit %d"):format(r.q or 1) or "enchantement ou sort")
+        local produced = lock and L["voleurs de la guilde"]
+            or ((r and r.o and r.o > 0) and (L["produit %d"]):format(r.q or 1) or L["enchantement ou sort"])
         rv.sub:SetText(("%s · %s"):format(Data.ProfName(e.prof), produced))
-        rv.reagHeader:SetText(lock and "Comment faire" or "Composants")
+        rv.reagHeader:SetText(lock and L["Comment faire"] or L["Composants"])
 
         local reag = Data.Reagents(rid)
         for i, row in ipairs(rv.reagRows) do
@@ -221,8 +222,8 @@ ns.UI.Register("catalog", function(page)
                 local have = Data.Count(it[1])
                 row.itemID = it[1]
                 row.icon:SetTexture(Data.ItemIcon(it[1]))
-                row.name:SetText(("%d x %s"):format(it[2], Data.ItemName(it[1]) or "…"))
-                row.have:SetText(("|cff%s%d en sacs|r"):format(have >= it[2] and W.GREEN or W.GREY, have))
+                row.name:SetText((L["%d x %s"]):format(it[2], Data.ItemName(it[1]) or "…"))
+                row.have:SetText((L["|cff%s%d en sacs|r"]):format(have >= it[2] and W.GREEN or W.GREY, have))
                 row:Show()
             else
                 row:Hide()
@@ -231,9 +232,9 @@ ns.UI.Register("catalog", function(page)
         local shown = math.min(#reag, #rv.reagRows)
         if lock then
             local tips = {
-                "Comparez sa compétence à celle que demande votre coffre.",
-                "Chuchotez-lui pour convenir d'un moment.",
-                "En échange, placez le coffre dans « Ne sera pas échangé ».",
+                L["Comparez sa compétence à celle que demande votre coffre."],
+                L["Chuchotez-lui pour convenir d'un moment."],
+                L["En échange, placez le coffre dans « Ne sera pas échangé »."],
             }
             for i, t in ipairs(tips) do
                 local row = rv.reagRows[i]
@@ -248,12 +249,12 @@ ns.UI.Register("catalog", function(page)
             rv.reagRows[1]:Show()
             rv.reagRows[1].icon:SetTexture(nil)
             rv.reagRows[1].itemID = nil
-            rv.reagRows[1].name:SetText(r and "Aucun composant." or "Détails en cours de récupération auprès de la guilde…")
+            rv.reagRows[1].name:SetText(r and L["Aucun composant."] or L["Détails en cours de récupération auprès de la guilde…"])
             rv.reagRows[1].have:SetText("")
             shown = 1
         end
         rv.crafterHeader:SetPoint("TOPLEFT", 14, -88 - shown * 20 - 14)
-        rv.crafterHeader:SetText(((lock and "Voleurs (%d)") or "Artisans (%d)"):format(#e.crafters))
+        rv.crafterHeader:SetText(((lock and L["Voleurs (%d)"]) or L["Artisans (%d)"]):format(#e.crafters))
         rv.crafterArea:SetPoint("TOPLEFT", rv.crafterHeader, "BOTTOMLEFT", -10, -6)
         if light then rv.crafters:Refresh() return true end
         local items = {}
@@ -286,7 +287,7 @@ ns.UI.Register("catalog", function(page)
         row.text:SetWordWrap(false)
         row.head = W.Text(row, "GameFontNormal")
         row.head:SetPoint("BOTTOMLEFT", 6, 4)
-        row.btn = W.Button(row, "Commander", 96, 20)
+        row.btn = W.Button(row, L["Commander"], 96, 20)
         row.btn:SetPoint("RIGHT", -6, 0)
         row.btn:SetScript("OnClick", function(self)
             local d = self:GetParent().data
@@ -310,10 +311,10 @@ ns.UI.Register("catalog", function(page)
         if isHead then
             row.head:SetText(d.text)
         else
-            row.btn:SetText(Data.IsLock(d.rid) and "Chuchoter" or "Commander")
+            row.btn:SetText(Data.IsLock(d.rid) and L["Chuchoter"] or L["Commander"])
             row.icon:SetTexture(Data.RecipeIcon(d.rid, d.prof))
             local name = Data.RecipeName(d.rid)
-            row.text:SetText(name or "Chargement…")
+            row.text:SetText(name or L["Chargement…"])
             if name then row.text:SetTextColor(Data.RecipeColor(d.rid)) else row.text:SetTextColor(0.5, 0.5, 0.5) end
         end
     end)
@@ -322,7 +323,7 @@ ns.UI.Register("catalog", function(page)
         local p = ns.G.profiles[name]
         if not p then return false end
         mv.name:SetText(ns.ColoredName(name))
-        mv.status:SetText(Data.StatusText(name) .. ("  |cff9d9d9d· profil mis à jour %s|r"):format(ns.Ago(p.v)))
+        mv.status:SetText(Data.StatusText(name) .. (L["  |cff9d9d9d· profil mis à jour %s|r"]):format(ns.Ago(p.v)))
         if light then mv.list:Refresh() else mv.list:SetData(Data.MemberRecipes(name, search:GetText(), page.prof)) end
         return true
     end
@@ -336,10 +337,10 @@ ns.UI.Register("catalog", function(page)
         rightEmpty:Hide()
         if page.mode == "items" then
             if page.selRid and ShowRecipe(page.selRid) then rv:Show() return end
-            rightEmpty:SetText("Choisissez une recette à gauche pour voir ses composants et les artisans qui la connaissent.\n\n|cff7f7f7fAstuce : la recherche ignore les accents, « epee » trouve « Épée ».|r")
+            rightEmpty:SetText(L["Choisissez une recette à gauche pour voir ses composants et les artisans qui la connaissent.\n\n|cff7f7f7fAstuce : la recherche ignore les accents, « epee » trouve « Épée ».|r"])
         else
             if page.selMember and ShowMember(page.selMember) then mv:Show() return end
-            rightEmpty:SetText("Choisissez un membre à gauche pour voir toutes ses recettes.")
+            rightEmpty:SetText(L["Choisissez un membre à gauche pour voir toutes ses recettes."])
         end
         rightEmpty:Show()
     end
@@ -366,7 +367,7 @@ ns.UI.Register("catalog", function(page)
                 c:SetScript("OnEnter", function(self)
                     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
                     GameTooltip:SetText(self.label, 1, 1, 1)
-                    GameTooltip:AddLine(page.prof == self.key and "Cliquez pour retirer le filtre." or "Cliquez pour n'afficher que ce métier.", nil, nil, nil, true)
+                    GameTooltip:AddLine(page.prof == self.key and L["Cliquez pour retirer le filtre."] or L["Cliquez pour n'afficher que ce métier."], nil, nil, nil, true)
                     GameTooltip:Show()
                 end)
                 c:SetScript("OnLeave", GameTooltip_Hide)
@@ -389,7 +390,7 @@ ns.UI.Register("catalog", function(page)
         modeItems:SetNormalFontObject(items and GameFontHighlight or GameFontNormal)
         modeMembers:SetNormalFontObject(items and GameFontNormal or GameFontHighlight)
         if search.Instructions then
-            search.Instructions:SetText(items and "Objet, recette ou membre" or "Membre ou métier")
+            search.Instructions:SetText(items and L["Objet, recette ou membre"] or L["Membre ou métier"])
         end
     end
 
@@ -409,9 +410,9 @@ ns.UI.Register("catalog", function(page)
         leftEmpty:SetShown(#items == 0)
         if #items == 0 then
             if #Data.Index().list == 0 then
-                leftEmpty:SetText("Aucun métier publié pour l'instant.\n\nChaque membre doit avoir l'addon et ouvrir une fois la fenêtre de ses métiers. Les recettes arrivent ensuite toutes seules.")
+                leftEmpty:SetText(L["Aucun métier publié pour l'instant.\n\nChaque membre doit avoir l'addon et ouvrir une fois la fenêtre de ses métiers. Les recettes arrivent ensuite toutes seules."])
             else
-                leftEmpty:SetText(("Aucun résultat pour « %s ».\n\nEssayez un autre mot%s."):format(ns.Trim(q), page.prof and " ou retirez le filtre de métier" or ""))
+                leftEmpty:SetText((L["Aucun résultat pour « %s ».\n\nEssayez un autre mot%s."]):format(ns.Trim(q), page.prof and L[" ou retirez le filtre de métier"] or ""))
             end
         end
         RefreshRight()

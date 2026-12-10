@@ -1,5 +1,6 @@
 -- Le Comptoir de Guilde : noyau (espace de noms, base de données, événements, utilitaires)
 local ADDON, ns = ...
+local L = ns.L
 
 ns.VERSION = "0.1.10"
 ns.PROTOCOL = "1"
@@ -86,14 +87,14 @@ function ns.Trim(s)
     return (s and s:gsub("^%s+", ""):gsub("%s+$", "")) or ""
 end
 
--- Durée lisible : "à l'instant", "il y a 5 min", "il y a 3 h", "il y a 2 j"
+-- Durée lisible : L["à l'instant"], "il y a 5 min", "il y a 3 h", "il y a 2 j"
 function ns.Ago(ts, now)
-    if not ts or ts == 0 then return "jamais" end
+    if not ts or ts == 0 then return L["jamais"] end
     local d = (now or ns.Now()) - ts
-    if d < 60 then return "à l'instant" end
-    if d < 3600 then return ("il y a %d min"):format(math.floor(d / 60)) end
-    if d < 86400 then return ("il y a %d h"):format(math.floor(d / 3600)) end
-    return ("il y a %d j"):format(math.floor(d / 86400))
+    if d < 60 then return L["à l'instant"] end
+    if d < 3600 then return (L["il y a %d min"]):format(math.floor(d / 60)) end
+    if d < 86400 then return (L["il y a %d h"]):format(math.floor(d / 3600)) end
+    return (L["il y a %d j"]):format(math.floor(d / 86400))
 end
 
 ---------------------------------------------------------------------------
@@ -216,7 +217,7 @@ end
 function ns.Money(copper)
     copper = copper or 0
     if GetMoneyString then return GetMoneyString(copper, true) end
-    return ("%d po %d pa %d pc"):format(copper / 10000, (copper / 100) % 100, copper % 100)
+    return (L["%d po %d pa %d pc"]):format(copper / 10000, (copper / 100) % 100, copper % 100)
 end
 
 -- Les erreurs Lua sont masquées par défaut dans le jeu : on les signale aussi dans le chat
@@ -227,7 +228,7 @@ function ns.Error(err)
         reported[err] = true
         ns.Log("erreur", err)
         if ns.db and ns.db.settings.verbose then
-            Chat("|cffff5a5aerreur :|r " .. err)
+            Chat(L["|cffff5a5aerreur :|r "] .. err)
         end
     end
     geterrorhandler()(err)
@@ -323,7 +324,27 @@ function ns.LoadGuild()
     G.lastSync = G.lastSync or 0
     ns.G = G
     ns.guildKey = key
+    ns.guildName = gname
     return true
+end
+
+-- Apparence propre à une guilde : l'emblème du Havre des Cimes (guilde d'origine de l'addon)
+-- n'est affiché qu'à ses membres. Les autres guildes ont une apparence neutre.
+local BRANDS = {
+    ["le havre des cimes"] = {
+        logo = "HavreDesCimes_Logo",       -- filigrane des panneaux de droite
+        minimap = "HavreDesCimes_Minimap", -- icône ronde du bouton de minicarte
+    },
+}
+ns.NEUTRAL_ICON = "Interface\\Icons\\INV_Crate_01"
+
+function ns.Brand()
+    local b = ns.guildName and BRANDS[ns.Fold(ns.guildName)]
+    if not b then return nil end
+    return {
+        logo = "Interface\\AddOns\\" .. ADDON .. "\\Media\\" .. b.logo,
+        minimap = "Interface\\AddOns\\" .. ADDON .. "\\Media\\" .. b.minimap,
+    }
 end
 
 function ns.MyDrafts()
@@ -369,20 +390,25 @@ SLASH_COMPTOIRDEGUILDE2 = "/atelier"   -- ancien nom, gardé quelques versions
 SlashCmdList.COMPTOIRDEGUILDE = function(msg)
     msg = ns.Trim(msg or ""):lower()
     if msg == "scan" then
-        ns.Print("Ouvrez la fenêtre de chacun de vos métiers une fois : l'addon lit vos recettes et les publie automatiquement.")
+        ns.Print(L["Ouvrez la fenêtre de chacun de vos métiers une fois : l'addon lit vos recettes et les publie automatiquement."])
     elseif msg == "sync" then
         if ns.Sync then ns.Sync.Hello(true) end
-        ns.Print("Synchronisation relancée avec la guilde.")
+        ns.Print(L["Synchronisation relancée avec la guilde."])
     elseif msg == "debug" then
         ns.Debug()
         if ns.Journal then ns.Journal.Show() end
-        ns.Print("Diagnostic écrit dans le journal.")
+        ns.Print(L["Diagnostic écrit dans le journal."])
     elseif msg == "journal" or msg == "log" then
         if ns.Journal then ns.Journal.Toggle() end
     elseif msg == "verbeux" or msg == "verbose" then
         ns.db.settings.verbose = not ns.db.settings.verbose
-        ns.Print(ns.db.settings.verbose and "Mode verbeux activé : les erreurs s'afficheront aussi dans votre chat."
-            or "Mode verbeux désactivé : les erreurs vont uniquement dans le journal.")
+        ns.Print(ns.db.settings.verbose and L["Mode verbeux activé : les erreurs s'afficheront aussi dans votre chat."]
+            or L["Mode verbeux désactivé : les erreurs vont uniquement dans le journal."])
+    elseif msg == "minimap" or msg == "minicarte" then
+        ns.db.ui.minimap.hide = not ns.db.ui.minimap.hide
+        if ns.Minimap then ns.Minimap.Update() end
+        ns.Print(ns.db.ui.minimap.hide and L["Bouton de la minicarte masqué. Tapez /comptoir minicarte pour le réafficher."]
+            or L["Bouton de la minicarte affiché."])
     elseif msg == "reset" then
         StaticPopup_Show("ATELIER_RESET")
     else
@@ -391,16 +417,16 @@ SlashCmdList.COMPTOIRDEGUILDE = function(msg)
 end
 
 StaticPopupDialogs["ATELIER_RESET"] = {
-    text = "Effacer les données de guilde enregistrées par le Comptoir de Guilde sur ce compte ?\nVos brouillons de commande sont conservés.",
-    button1 = YES or "Oui",
-    button2 = NO or "Non",
+    text = L["Effacer les données de guilde enregistrées par le Comptoir de Guilde sur ce compte ?\nVos brouillons de commande sont conservés."],
+    button1 = YES or L["Oui"],
+    button2 = NO or L["Non"],
     OnAccept = function()
         if ns.guildKey then
             ns.db.guilds[ns.guildKey] = nil
             ns.LoadGuild()
             ns.Fire("DATA_CHANGED")
             ns.Fire("ORDERS_CHANGED")
-            ns.Print("Données effacées. Elles seront reconstruites à la prochaine synchronisation.")
+            ns.Print(L["Données effacées. Elles seront reconstruites à la prochaine synchronisation."])
         end
     end,
     timeout = 0, whileDead = true, hideOnEscape = true,
@@ -410,11 +436,26 @@ function ComptoirDeGuilde_OnCompartmentClick()
     if ns.UI and ns.UI.Toggle then ns.UI.Toggle() end
 end
 
+function ComptoirDeGuilde_OnCompartmentEnter(_, button)
+    GameTooltip:SetOwner(button or UIParent, "ANCHOR_LEFT")
+    GameTooltip:SetText("Le Comptoir de Guilde", 1, 1, 1)
+    GameTooltip:AddLine(L["Clic : ouvrir le Comptoir"], 0.8, 0.8, 0.8)
+    GameTooltip:Show()
+end
+
+function ComptoirDeGuilde_OnCompartmentLeave()
+    GameTooltip:Hide()
+end
+
 -- Diagnostic : ce que l'addon a en mémoire pour cette guilde
 function ns.Debug()
-    ns.Info(("version %s · personnage %s · guilde %s"):format(ns.VERSION, tostring(ns.me), tostring(ns.guildKey)))
+    ns.Info((L["version %s · personnage %s · guilde %s"]):format(ns.VERSION, tostring(ns.me), tostring(ns.guildKey)))
+    if GetBuildInfo then
+        local build, _, _, iface = GetBuildInfo()
+        ns.Info((L["client : %s · interface %s · langue %s"]):format(tostring(build), tostring(iface), tostring(ns.LOCALE)))
+    end
     if not ns.G then
-        ns.Info("Aucune donnée de guilde chargée (IsInGuild = " .. tostring(IsInGuild()) .. ").")
+        ns.Info(L["Aucune donnée de guilde chargée (IsInGuild = "] .. tostring(IsInGuild()) .. ").")
         return
     end
     local n = 0
@@ -423,22 +464,22 @@ function ns.Debug()
         local profs = {}
         if type(p.p) == "table" then
             for k, prof in pairs(p.p) do
-                profs[#profs + 1] = ("%s[%s] %d rec."):format(tostring(prof.n), tostring(k), #ns.UnpackIDs(prof.r))
+                profs[#profs + 1] = (L["%s[%s] %d rec."]):format(tostring(prof.n), tostring(k), #ns.UnpackIDs(prof.r))
             end
         end
-        ns.Info(("  profil %s · dans la guilde : %s · %s"):format(name, tostring(ns.Data.InGuild(name)),
-            #profs > 0 and table.concat(profs, ", ") or "aucun métier"))
+        ns.Info((L["  profil %s · dans la guilde : %s · %s"]):format(name, tostring(ns.Data.InGuild(name)),
+            #profs > 0 and table.concat(profs, ", ") or L["aucun métier"]))
     end
-    ns.Info(("liste de guilde, exemples : %s · moi trouvé : %s · nom brut du joueur : %s"):format(
+    ns.Info((L["liste de guilde, exemples : %s · moi trouvé : %s · nom brut du joueur : %s"]):format(
         table.concat(ns.Data.rawSample or {}, ", "), tostring(ns.Roster[ns.me] ~= nil), tostring(UnitName("player"))))
     if ns.Scanner then
         local lp = ns.Scanner.Lockpicking()
-        ns.Info(lp and ("crochetage : %d / %d (source : %s)"):format(lp.skill, lp.max, lp.source)
-            or ("crochetage : aucun (classe %s)"):format(tostring(ns.myClass)))
+        ns.Info(lp and (L["crochetage : %d / %d (source : %s)"]):format(lp.skill, lp.max, lp.source)
+            or (L["crochetage : aucun (classe %s)"]):format(tostring(ns.myClass)))
     end
     local idx = ns.Data.Index()
     local recipes = 0
     for _ in pairs(ns.db.recipes) do recipes = recipes + 1 end
-    ns.Info(("%d profil(s) · roster : %d membres · catalogue : %d recettes · fiches de recettes en cache : %d · messages en attente : %d"):format(
+    ns.Info((L["%d profil(s) · roster : %d membres · catalogue : %d recettes · fiches de recettes en cache : %d · messages en attente : %d"]):format(
         n, ns.Data.rosterCount, #idx.list, recipes, ns.Comm.Pending()))
 end

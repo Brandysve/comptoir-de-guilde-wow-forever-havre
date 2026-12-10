@@ -1,5 +1,6 @@
 -- Le Comptoir de Guilde : lecture des métiers du personnage et publication du profil
 local _, ns = ...
+local L = ns.L
 
 local Scanner = {}
 ns.Scanner = Scanner
@@ -86,7 +87,7 @@ function Scanner.Scan()
     ns.Changed("DATA_CHANGED")
     Publish()
     if not cur then
-        ns.Info(("%s publié : %d recettes visibles par la guilde."):format(name, #learned))
+        ns.Info((L["%s publié : %d recettes visibles par la guilde."]):format(name, #learned))
     end
 end
 
@@ -134,14 +135,14 @@ function Scanner.Lockpicking()
         for i = 1, GetNumSkillLines() do
             local name, isHeader, _, rank, _, _, maxRank = GetSkillLineInfo(i)
             if name and not isHeader and LOCK_NAMES[ns.Fold(name)] then
-                return { skill = rank or 0, max = maxRank or 300, source = "compétences" }
+                return { skill = rank or 0, max = maxRank or 300, source = L["compétences"] }
             end
         end
     end
     local known = (IsPlayerSpell and IsPlayerSpell(ns.Data.PICK_LOCK_SPELL))
         or (IsSpellKnown and IsSpellKnown(ns.Data.PICK_LOCK_SPELL))
     if known then
-        return { skill = math.min(300, (UnitLevel("player") or 1) * 5), max = 300, estimated = true, source = "niveau" }
+        return { skill = math.min(300, (UnitLevel("player") or 1) * 5), max = 300, estimated = true, source = L["niveau"] }
     end
     return nil
 end
@@ -164,13 +165,13 @@ function Scanner.ScanLockpicking()
         prof = { v = 0, c = ns.myClass, p = {} }
         ns.G.profiles[ns.me] = prof
     end
-    local name = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(ns.Data.PICK_LOCK_SPELL)) or "Crochetage"
+    local name = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(ns.Data.PICK_LOCK_SPELL)) or L["Crochetage"]
     local cur = prof.p[ns.Data.LOCK]
     local e = lp.estimated or nil
     if cur and cur.s == lp.skill and cur.m == lp.max and cur.e == e then return end
     prof.p[ns.Data.LOCK] = { n = name, s = lp.skill, m = lp.max, r = "", e = e }
     prof.v = ns.Now()
-    ns.Info(("Crochetage publié : %d / %d (%s)."):format(lp.skill, lp.max, lp.source))
+    ns.Info((L["Crochetage publié : %d / %d (%s)."]):format(lp.skill, lp.max, lp.source))
     ns.Data.Invalidate()
     ns.Changed("DATA_CHANGED")
     Publish()

@@ -1,11 +1,12 @@
 -- Le Comptoir de Guilde : onglet « Mes métiers » (ce que la guilde voit de moi, état de la synchro)
 local _, ns = ...
+local L = ns.L
 local W, Data = ns.W, ns.Data
 
 ns.UI.Register("profs", function(page)
-    local title = W.Text(page, "GameFontHighlightLarge", "Mes métiers")
+    local title = W.Text(page, "GameFontHighlightLarge", L["Mes métiers"])
     title:SetPoint("TOPLEFT", 70, -36)
-    local hint = W.Text(page, "GameFontDisableSmall", "Ce que la guilde voit de ce personnage.")
+    local hint = W.Text(page, "GameFontDisableSmall", L["Ce que la guilde voit de ce personnage."])
     hint:SetPoint("LEFT", title, "RIGHT", 12, -1)
 
     local pane = W.Pane(page)
@@ -42,32 +43,44 @@ ns.UI.Register("profs", function(page)
     local notify = CreateFrame("CheckButton", nil, pane, "UICheckButtonTemplate")
     notify:SetSize(24, 24)
     notify:SetPoint("BOTTOMLEFT", 12, 66)
-    local notifyLabel = W.Text(pane, "GameFontHighlightSmall", "Afficher les notifications de commande dans le chat")
+    local notifyLabel = W.Text(pane, "GameFontHighlightSmall", L["Afficher les notifications de commande dans le chat"])
     notifyLabel:SetPoint("LEFT", notify, "RIGHT", 2, 0)
     notify:SetScript("OnClick", function(self) ns.db.settings.notify = self:GetChecked() and true or false end)
-    W.SetTooltip(notify, "Notifications dans le chat",
-        "Nouvelle commande, commande acceptée, livrée… Le bouton de la minicarte prévient aussi, même sans le chat.")
+    W.SetTooltip(notify, L["Notifications dans le chat"],
+        L["Nouvelle commande, commande acceptée, livrée… Le bouton de la minicarte prévient aussi, même sans le chat."])
 
-    local journal = W.Button(pane, "Journal", 100, 24)
-    local resync = W.Button(pane, "Resynchroniser", 150, 24)
+    local mini = CreateFrame("CheckButton", nil, pane, "UICheckButtonTemplate")
+    mini:SetSize(24, 24)
+    mini:SetPoint("BOTTOMLEFT", 420, 66)
+    local miniLabel = W.Text(pane, "GameFontHighlightSmall", L["Afficher le bouton de la minicarte"])
+    miniLabel:SetPoint("LEFT", mini, "RIGHT", 2, 0)
+    mini:SetScript("OnClick", function(self)
+        ns.db.ui.minimap.hide = not self:GetChecked()
+        ns.Minimap.Update()
+    end)
+    W.SetTooltip(mini, L["Bouton de la minicarte"], L["Le Comptoir reste accessible par /comptoir et par le menu des addons de la minicarte."])
+
+    local journal = W.Button(pane, L["Journal"], 100, 24)
+    local resync = W.Button(pane, L["Resynchroniser"], 150, 24)
     journal:SetPoint("RIGHT", resync, "LEFT", -6, 0)
     journal:SetScript("OnClick", function() ns.Journal.Toggle() end)
-    W.SetTooltip(journal, "Journal", "Erreurs et informations techniques de l'addon, à copier pour signaler un problème.")
+    W.SetTooltip(journal, L["Journal"], L["Erreurs et informations techniques de l'addon, à copier pour signaler un problème."])
     resync:SetPoint("BOTTOMRIGHT", -14, 14)
-    W.SetTooltip(resync, "Resynchroniser", "Republie vos métiers et demande aux membres en ligne les données qui vous manquent.")
+    W.SetTooltip(resync, L["Resynchroniser"], L["Republie vos métiers et demande aux membres en ligne les données qui vous manquent."])
     resync:SetScript("OnClick", function()
         ns.Sync.Hello(true)
         resync:Disable()
         C_Timer.After(15, function() resync:Enable() end)
-        ns.Info("Synchronisation lancée depuis Mes métiers.")
+        ns.Info(L["Synchronisation lancée depuis Mes métiers."])
     end)
 
     function page:Refresh()
         notify:SetChecked(ns.db.settings.notify ~= false)
+        mini:SetChecked(not ns.db.ui.minimap.hide)
         local mine = ns.Scanner.MyProfessions()
         local lp = ns.Scanner.Lockpicking()
         if lp then
-            mine[Data.LOCK] = { name = "Crochetage", icon = Data.ProfIcon(Data.LOCK), skill = lp.skill, max = lp.max, lock = lp }
+            mine[Data.LOCK] = { name = L["Crochetage"], icon = Data.ProfIcon(Data.LOCK), skill = lp.skill, max = lp.max, lock = lp }
         end
         local prof = ns.G and ns.G.profiles[ns.me]
         local scans = ns.MyChar().scans
@@ -85,14 +98,14 @@ ns.UI.Register("profs", function(page)
                 c.name:SetText(inf.name)
                 c.skill:SetText(("|cff9d9d9d%s%d / %d|r"):format(inf.lock and inf.lock.estimated and "~" or "", inf.skill, inf.max))
                 if inf.lock then
-                    c.state:SetText(pub and ("|cff%sVisible par la guilde|r pour l'ouverture des coffres%s."):format(W.GREEN,
-                        inf.lock.estimated and " (compétence estimée d'après votre niveau)" or "")
-                        or "Sera publié à la prochaine synchronisation.")
+                    c.state:SetText(pub and (L["|cff%sVisible par la guilde|r pour l'ouverture des coffres%s."]):format(W.GREEN,
+                        inf.lock.estimated and L[" (compétence estimée d'après votre niveau)"] or "")
+                        or L["Sera publié à la prochaine synchronisation."])
                 elseif pub then
                     local n = #ns.UnpackIDs(pub.r)
-                    c.state:SetText(("|cff%s%d recettes publiées|r · mises à jour %s. Rouvrez le métier après avoir appris une recette."):format(W.GREEN, n, ns.Ago(scans[k] or prof.v)))
+                    c.state:SetText((L["|cff%s%d recettes publiées|r · mises à jour %s. Rouvrez le métier après avoir appris une recette."]):format(W.GREEN, n, ns.Ago(scans[k] or prof.v)))
                 else
-                    c.state:SetText("|cffffd100Pas encore publié.|r Ouvrez une fois la fenêtre de ce métier : vos recettes seront envoyées à la guilde.")
+                    c.state:SetText(L["|cffffd100Pas encore publié.|r Ouvrez une fois la fenêtre de ce métier : vos recettes seront envoyées à la guilde."])
                 end
                 c:Show()
             else
@@ -100,7 +113,7 @@ ns.UI.Register("profs", function(page)
             end
         end
         empty:SetShown(#keys == 0)
-        empty:SetText("Ce personnage n'a pas de métier.\n\nVous pouvez quand même consulter le Catalogue et passer commande.")
+        empty:SetText(L["Ce personnage n'a pas de métier.\n\nVous pouvez quand même consulter le Catalogue et passer commande."])
 
         local artisans, active = 0, 0
         if ns.G then
@@ -112,9 +125,9 @@ ns.UI.Register("profs", function(page)
             end
         end
         local pending = ns.Comm.Pending()
-        sync:SetText(("Données de guilde : %d %s, %d commande%s en cours.\nDernière synchronisation %s%s"):format(
-            artisans, artisans > 1 and "artisans connus" or "artisan connu", active, active > 1 and "s" or "",
-            ns.Ago(ns.G and ns.G.lastSync), pending > 0 and (" · %d message%s en attente d'envoi"):format(pending, pending > 1 and "s" or "") or ".")
-            .. (ns.newerVersion and "\n|cffffd100Une version plus récente du Comptoir circule dans la guilde.|r" or ""))
+        sync:SetText((L["Données de guilde : %d %s, %d commande%s en cours.\nDernière synchronisation %s%s"]):format(
+            artisans, artisans > 1 and L["artisans connus"] or L["artisan connu"], active, active > 1 and "s" or "",
+            ns.Ago(ns.G and ns.G.lastSync), pending > 0 and (L[" · %d message%s en attente d'envoi"]):format(pending, pending > 1 and "s" or "") or ".")
+            .. (ns.newerVersion and L["\n|cffffd100Une version plus récente du Comptoir circule dans la guilde.|r"] or ""))
     end
 end)

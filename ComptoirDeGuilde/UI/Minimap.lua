@@ -1,7 +1,10 @@
 -- Le Comptoir de Guilde : bouton de la minicarte (déplaçable autour de la carte, compteur de commandes)
 local ADDON, ns = ...
+local L = ns.L
 
 local btn
+local M = {}
+ns.Minimap = M
 
 local function Place()
     local angle = math.rad(ns.db.ui.minimap.angle or 200)
@@ -40,9 +43,12 @@ local function Build()
     bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
     bg:SetSize(20, 20)
     bg:SetPoint("TOPLEFT", 7, -5)
-    -- Emblème de la guilde (montagnes blanches sur bleu royal), découpé en rond sous l'anneau doré
+    -- Icône : l'emblème de la guilde s'il en a un, sinon une caisse de marchandises (neutre).
+    -- Découpée en rond sous l'anneau doré.
     local icon = btn:CreateTexture(nil, "ARTWORK")
-    icon:SetTexture("Interface\\AddOns\\" .. ADDON .. "\\Media\\MinimapIcon")
+    local brand = ns.Brand()
+    icon:SetTexture(brand and brand.minimap or ns.NEUTRAL_ICON)
+    if not brand then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     icon:SetSize(20, 20)
     icon:SetPoint("TOPLEFT", 6, -5)
     if icon.SetMask then icon:SetMask("Interface\\CharacterFrame\\TempPortraitAlphaMask") end
@@ -95,12 +101,12 @@ local function Build()
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:SetText("Le Comptoir de Guilde", 1, 1, 1)
         local n = ns.Orders.IncomingActive()
-        if n > 0 then GameTooltip:AddLine(("%d commande%s à fabriquer"):format(n, n > 1 and "s" or ""), 1, 0.82, 0) end
+        if n > 0 then GameTooltip:AddLine((L["%d commande%s à fabriquer"]):format(n, n > 1 and "s" or ""), 1, 0.82, 0) end
         local u = ns.Orders.UnseenCount()
-        if u > 0 then GameTooltip:AddLine(("%d nouveauté%s à consulter"):format(u, u > 1 and "s" or ""), 0.25, 0.83, 0.36) end
-        GameTooltip:AddLine("Clic gauche : ouvrir le Comptoir", 0.8, 0.8, 0.8)
-        GameTooltip:AddLine("Clic droit : commandes à fabriquer", 0.8, 0.8, 0.8)
-        GameTooltip:AddLine("Glisser : déplacer le bouton", 0.8, 0.8, 0.8)
+        if u > 0 then GameTooltip:AddLine((L["%d nouveauté%s à consulter"]):format(u, u > 1 and "s" or ""), 0.25, 0.83, 0.36) end
+        GameTooltip:AddLine(L["Clic gauche : ouvrir le Comptoir"], 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(L["Clic droit : commandes à fabriquer"], 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(L["Glisser : déplacer le bouton"], 0.8, 0.8, 0.8)
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", GameTooltip_Hide)
@@ -108,9 +114,17 @@ local function Build()
     UpdateBadge()
 end
 
-ns.Listen("GUILD_READY", function()
-    if not btn and not ns.db.ui.minimap.hide then Build() end
-end)
+-- Affiche ou masque le bouton selon l'option (/comptoir minicarte ou Mes métiers)
+function M.Update()
+    if ns.db.ui.minimap.hide then
+        if btn then btn:Hide() end
+    else
+        if not btn then Build() end
+        btn:Show()
+    end
+end
+
+ns.Listen("GUILD_READY", M.Update)
 ns.Listen("ORDERS_CHANGED", UpdateBadge)
 ns.Listen("SEEN_CHANGED", UpdateBadge)
 ns.Listen("ME_RESOLVED", UpdateBadge)

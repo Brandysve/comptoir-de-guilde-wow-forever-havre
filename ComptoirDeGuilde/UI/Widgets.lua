@@ -1,5 +1,6 @@
 -- Le Comptoir de Guilde : petits composants d'interface (style natif Blizzard)
 local ADDON, ns = ...
+local L = ns.L
 
 local W = {}
 ns.W = W
@@ -234,27 +235,37 @@ function W.Window(name, parent, w, h, title, portrait)
     return f
 end
 
--- Confirmation générique : W.Confirm("Texte ?", "Oui", function() ... end)
+-- Confirmation générique : W.Confirm("Texte ?", L["Oui"], function() ... end)
 StaticPopupDialogs["ATELIER_CONFIRM"] = {
     text = "%s",
-    button1 = YES or "Oui",
-    button2 = NO or "Non",
+    button1 = YES or L["Oui"],
+    button2 = NO or L["Non"],
     OnAccept = function(_, data) if data and data.fn then data.fn() end end,
     timeout = 0, whileDead = true, hideOnEscape = true, showAlert = false,
 }
 
 function W.Confirm(text, accept, fn)
-    StaticPopupDialogs["ATELIER_CONFIRM"].button1 = accept or YES or "Oui"
+    StaticPopupDialogs["ATELIER_CONFIRM"].button1 = accept or YES or L["Oui"]
     StaticPopup_Show("ATELIER_CONFIRM", text, nil, { fn = fn })
 end
 
--- Emblème de la guilde en filigrane, derrière le contenu d'un panneau
-W.LOGO = "Interface\\AddOns\\" .. ADDON .. "\\Media\\LogoGuilde"
+-- Emblème de la guilde en filigrane, derrière le contenu d'un panneau.
+-- Affiché seulement si la guilde a un emblème (voir ns.Brand), sinon rien.
+local logos = {}
 function W.Logo(pane, alpha)
     local t = pane:CreateTexture(nil, "BORDER")
-    t:SetTexture(W.LOGO)
     t:SetSize(400, 200)
     t:SetPoint("CENTER", pane, "CENTER", 0, -40)
     t:SetAlpha(alpha or 0.07)
+    logos[#logos + 1] = t
+    W.ApplyBrand()
     return t
 end
+
+function W.ApplyBrand()
+    local brand = ns.Brand and ns.Brand()
+    for _, t in ipairs(logos) do
+        if brand then t:SetTexture(brand.logo) t:Show() else t:Hide() end
+    end
+end
+ns.Listen("GUILD_READY", function() W.ApplyBrand() end)

@@ -1,5 +1,6 @@
 -- Le Comptoir de Guilde : préparation des courriers (commande et livraison) et lecture de la boîte
 local _, ns = ...
+local L = ns.L
 
 local Mail = {}
 ns.Mail = Mail
@@ -74,8 +75,8 @@ local function Plan(items)
             local picks = ns.Data.Allocate(ns.Data.BagStacks(itemID), count)
             if not picks then
                 local have = ns.Data.Count(itemID)
-                local name = ns.Data.ItemName(itemID) or ("objet " .. itemID)
-                return nil, ("Il vous manque %d %s dans vos sacs."):format(count - have, name)
+                local name = ns.Data.ItemName(itemID) or (L["objet "] .. itemID)
+                return nil, (L["Il vous manque %d %s dans vos sacs."]):format(count - have, name)
             end
             for _, p in ipairs(picks) do
                 p.itemID = itemID
@@ -157,9 +158,9 @@ function Mail.Check()
 end
 
 local function Start(job)
-    if not Mail.atMailbox then return false, "Rendez-vous à une boîte aux lettres." end
-    if Mail.job and Mail.job.busy then return false, "Un courrier est déjà en préparation." end
-    if InCombatLockdown() then return false, "Impossible en combat." end
+    if not Mail.atMailbox then return false, L["Rendez-vous à une boîte aux lettres."] end
+    if Mail.job and Mail.job.busy then return false, L["Un courrier est déjà en préparation."] end
+    if InCombatLockdown() then return false, L["Impossible en combat."] end
     Mail.job = job
     Fill(job)
     return true
@@ -183,7 +184,7 @@ end
 -- Courrier de livraison (artisan)
 function Mail.PrepareDelivery(o)
     local r = ns.Data.Recipe(o.r)
-    if not r or not r.o or r.o == 0 then return false, "Cette recette ne produit pas d'objet à envoyer." end
+    if not r or not r.o or r.o == 0 then return false, L["Cette recette ne produit pas d'objet à envoyer."] end
     local items = deliveryLeft[o.id] or { { r.o, (o.q or 1) * (r.q or 1) } }
     local mails, err = Plan(items)
     if not mails then return false, err end
@@ -191,7 +192,7 @@ function Mail.PrepareDelivery(o)
         kind = "delivery", id = o.id, to = o.f, items = items,
         picks = mails[1], part = 1, parts = #mails, money = 0,
         subject = ns.Orders.Subject(o, true),
-        body = ("Voici votre commande #%s : %s.\n\nBon jeu !"):format(o.id, ns.Orders.ItemLabel(o)),
+        body = (L["Voici votre commande #%s : %s.\n\nBon jeu !"]):format(o.id, ns.Orders.ItemLabel(o)),
     })
 end
 
@@ -212,7 +213,7 @@ function Mail.Send()
     if SendMailMailButton and SendMailMailButton:IsEnabled() then
         SendMailMailButton:Click()
     else
-        ns.Print("Le bouton Envoyer du jeu n'est pas disponible : vérifiez le destinataire.")
+        ns.Print(L["Le bouton Envoyer du jeu n'est pas disponible : vérifiez le destinataire."])
     end
 end
 
@@ -228,20 +229,20 @@ local function OnSent(job)
             ns.Orders.DeleteDraft(d.id)
         end
         if d.left ~= "" then
-            ns.Notify(("Courrier %d envoyé. Il reste des composants à envoyer pour la commande #%s."):format(d.sentParts, d.id))
+            ns.Notify((L["Courrier %d envoyé. Il reste des composants à envoyer pour la commande #%s."]):format(d.sentParts, d.id))
         else
-            ns.Notify(("Commande #%s envoyée à %s."):format(d.id, ns.ColoredName(d.t)))
+            ns.Notify((L["Commande #%s envoyée à %s."]):format(d.id, ns.ColoredName(d.t)))
         end
     elseif job.kind == "delivery" then
         local o = ns.G.orders[job.id]
         local left = Subtract(job.items, job.attached or {})
         if #left > 0 then
             deliveryLeft[job.id] = left
-            ns.Notify("Courrier envoyé. Il reste des objets à livrer pour cette commande.")
+            ns.Notify(L["Courrier envoyé. Il reste des objets à livrer pour cette commande."])
         else
             deliveryLeft[job.id] = nil
             if o then ns.Orders.SetStatus(o, "delivered") end
-            ns.Notify(("Livraison #%s envoyée à %s."):format(job.id, ns.ColoredName(job.to)))
+            ns.Notify((L["Livraison #%s envoyée à %s."]):format(job.id, ns.ColoredName(job.to)))
         end
     end
 end
@@ -286,7 +287,9 @@ ns.On("MAIL_INBOX_UPDATE", function()
         local id = ns.Orders.ParseSubject(subject)
         local o = id and ns.G.orders[id]
         if o then
-            local delivery = subject:find("Livraison", 1, true) ~= nil
+            -- Indépendant de la langue : le client ne reçoit que la livraison,
+            -- l'artisan ne reçoit que le courrier de commande.
+            local delivery = (o.f == ns.me)
             if o.t == ns.me and not delivery then o.mailIn = true end
             Mail.inbox[#Mail.inbox + 1] = { id = id, order = o, delivery = delivery, sender = sender }
         end

@@ -1,6 +1,6 @@
 -- Banc d'essai hors jeu : plusieurs clients simulés qui s'échangent des messages d'addon.
 local ADDON_DIR = arg[1] or "ComptoirDeGuilde"
-local FILES = { "Core.lua", "Serialize.lua", "Comm.lua", "Data.lua", "Scanner.lua", "Orders.lua", "Mail.lua" }
+local FILES = { "Locales/Locales.lua", "Locales/enUS.lua", "Core.lua", "Serialize.lua", "Comm.lua", "Data.lua", "Scanner.lua", "Orders.lua", "Mail.lua" }
 
 local fails, passes = 0, 0
 local function check(cond, msg)
@@ -87,9 +87,10 @@ local function newClient(short, opts)
     env.SOUNDKIT = {}
     env.InCombatLockdown = function() return false end
     env.IsInGuild = function() return true end
-    env.GetGuildInfo = function() return "Les Kobolds" end
+    env.GetGuildInfo = function() return opts.guild or "Les Kobolds" end
     env.GetNormalizedRealmName = function() return "" end
     env.UnitName = function() return short end
+    env.GetLocale = function() return opts.locale or "frFR" end
     env.UnitClass = function() return "Mage", opts.class or "MAGE" end
     env.Ambiguate = function(n) return (n:gsub("%-.*$", "")) end
     env.GetNumGuildMembers = function() return 6 end
@@ -376,6 +377,39 @@ check(#carole.prints == nPrints + 1, "mode verbeux : erreur affichée dans le ch
 for i = 1, 350 do carole.ns.Info("ligne " .. i) end
 check(#carole.ns.db.log == 300, "journal limité à 300 lignes")
 
+-- Joueur au client anglais dans la même guilde
+local una = newClient("Unit", { locale = "enUS", bags = { [2589] = 10 } })
+una.login()
+advance(60)
+check(una.ns.Orders.STATUS.sent.label == "Sent" and una.ns.Orders.STATUS.delivered.label == "Delivered", "statuts traduits en anglais")
+check(alice.ns.Orders.STATUS.sent.label == "Envoyée", "statuts en français pour un client français")
+check(una.ns.Ago(una.ns.Now() - 7200) == "2 h ago", "durées en anglais")
+check(una.ns.Data.RecipeName(una.ns.Data.LOCK_RID) == "Open a lockbox (lockpicking)", "entrée crochetage en anglais")
+check(#una.ns.Data.SearchRecipes("lockbox", nil) == 1, "recherche en anglais")
+local dE = una.ns.Orders.NewDraft(2963, "Alice Durand", 1, 0, "no rush", { { 2589, 2 } })
+check(una.ns.Orders.Body(dE):find("Order placed with") ~= nil and una.ns.Orders.Body(dE):find("Note: no rush") ~= nil, "message du courrier en anglais")
+check(una.ns.Orders.Subject(dE):find("^%[Comptoir%] #") ~= nil, "objet du courrier identique quelle que soit la langue")
+local oE = una.ns.Orders.CreateFromDraft(dE)
+advance(10)
+check(alice2.ns.G.orders[oE.id] ~= nil, "une commande passée en anglais arrive chez une artisane française")
+local seenFr = false
+for _, m in ipairs(alice2.prints) do if m:find("Nouvelle commande de", 1, true) and m:find("Unit") then seenFr = true end end
+check(seenFr, "l'artisane française est prévenue en français")
+alice2.ns.Orders.SetStatus(alice2.ns.G.orders[oE.id], "accepted")
+advance(10)
+local seenEn = false
+for _, m in ipairs(una.prints) do if m:find("accepted your order", 1, true) then seenEn = true end end
+check(seenEn, "le client anglais est prévenu en anglais")
+
+-- Apparence : neutre pour une guilde quelconque, emblème pour le Havre des Cimes
+check(bob.ns.Brand() == nil, "apparence neutre pour une autre guilde")
+local havre = newClient("Hugo", { guild = "Le Havre des Cimes" })
+havre.login()
+advance(20)
+local br = havre.ns.Brand()
+check(br ~= nil and br.minimap:find("HavreDesCimes_Minimap") ~= nil and br.logo:find("HavreDesCimes_Logo") ~= nil, "emblème réservé au Havre des Cimes")
+havre.online = false
+
 -- Un message d'un autre protocole est ignoré
 local okBefore = fails
 carole.fire("CHAT_MSG_ADDON", "AtelierG", "AP9^T^E", "GUILD", "Zed-Forever")
@@ -494,11 +528,14 @@ local function UISmoke(c)
     try("fenêtre du journal", function() ns.Journal.Show() end)
     try("diagnostic", function() ns.Debug() end)
     try("commandes slash", function()
-        for _, m in ipairs({ "journal", "verbeux", "verbeux", "debug", "scan" }) do env.SlashCmdList.COMPTOIRDEGUILDE(m) end
+        for _, m in ipairs({ "journal", "verbeux", "verbeux", "debug", "scan", "minicarte", "minicarte" }) do env.SlashCmdList.COMPTOIRDEGUILDE(m) end
     end)
+    check(ns.db.ui.minimap.hide == false, "l'option du bouton de minicarte revient à l'état initial")
+    try("infobulle du menu des addons", function() env.ComptoirDeGuilde_OnCompartmentEnter(nil, nil) env.ComptoirDeGuilde_OnCompartmentLeave() end)
 end
 whispered = nil
 UISmoke(bob)
+UISmoke(una)
 UISmoke(alice2)
 
 local before = #bob.prints

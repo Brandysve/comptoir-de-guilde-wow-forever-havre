@@ -1,5 +1,6 @@
 -- Le Comptoir de Guilde : données (membres, recettes, objets, catalogue, sacs)
 local _, ns = ...
+local L = ns.L
 
 local Data = {}
 ns.Data = Data
@@ -162,12 +163,12 @@ function Data.IsOnline(name)
 end
 
 function Data.StatusText(name)
-    if Data.IsOnline(name) then return "|cff3fd35cEn ligne|r" end
+    if Data.IsOnline(name) then return L["|cff3fd35cEn ligne|r"] end
     local r = ns.Roster[name]
     if r and r.offFor and r.offFor > 0 then
-        return "|cff9d9d9dVu " .. ns.Ago(ns.Now() - r.offFor) .. "|r"
+        return L["|cff9d9d9dVu "] .. ns.Ago(ns.Now() - r.offFor) .. "|r"
     end
-    return "|cff9d9d9dHors ligne|r"
+    return L["|cff9d9d9dHors ligne|r"]
 end
 
 ---------------------------------------------------------------------------
@@ -256,7 +257,7 @@ local nameCache = {}
 function Data.ClearNameCache() wipe(nameCache) end
 
 function Data.RecipeName(rid)
-    if Data.IsLock(rid) then return "Ouvrir un coffre (crochetage)" end
+    if Data.IsLock(rid) then return L["Ouvrir un coffre (crochetage)"] end
     if nameCache[rid] then return nameCache[rid] end
     local r = Data.Recipe(rid)
     local name
@@ -334,13 +335,13 @@ end
 
 -- « 175 / 300 », ou « ~150 / 300 (estimé) » quand le jeu ne donne pas le chiffre
 function Data.SkillText(prof)
-    if prof.e then return ("~%d / %d (estimé)"):format(prof.s or 0, prof.m or 0) end
+    if prof.e then return (L["~%d / %d (estimé)"]):format(prof.s or 0, prof.m or 0) end
     return ("%d / %d"):format(prof.s or 0, prof.m or 0)
 end
 
 function Data.ProfName(k)
     local idx = Data.Index()
-    return idx.profs[k] or ("Métier " .. tostring(k))
+    return idx.profs[k] or (L["Métier "] .. tostring(k))
 end
 
 function Data.ProfList()
@@ -459,7 +460,7 @@ function Data.MemberRecipes(name, query, profFilter)
                 return (a.name or "") < (b.name or "")
             end)
             if #rows > 0 then
-                local detail = (k == Data.LOCK) and Data.SkillText(prof) or ("%d / %d · %d recettes"):format(prof.s or 0, prof.m or 0, #rows)
+                local detail = (k == Data.LOCK) and Data.SkillText(prof) or (L["%d / %d · %d recettes"]):format(prof.s or 0, prof.m or 0, #rows)
                 out[#out + 1] = { kind = "header", prof = k, text = ("%s  |cff9d9d9d%s|r"):format(prof.n or "?", detail) }
                 for _, r in ipairs(rows) do out[#out + 1] = r end
             end

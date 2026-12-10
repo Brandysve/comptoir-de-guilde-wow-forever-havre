@@ -1,10 +1,20 @@
 # Historique des versions
 
-## 0.1.10 (en préparation)
-- Correction : icône en point d'interrogation pour la Pêche (et l'Herboristerie et le Dépeçage).
-- Les icônes de métier viennent désormais du jeu lui-même, transmises avec le profil de l'artisan.
+## 0.1.10 (bêta)
+- **Utilisable par toutes les guildes de WoW Forever** et prêt pour CurseForge.
+- **Version anglaise** : l'interface suit la langue du client (français ou anglais). Un joueur anglais et un joueur
+  français peuvent se commander entre eux ; la détection des courriers ne dépend plus de la langue.
+- **Apparence neutre par défaut** (icône de caisse de marchandises, pas de filigrane). L'emblème du Havre des Cimes
+  reste affiché aux membres de cette guilde.
+- Option pour masquer le bouton de la minicarte (`/comptoir minicarte` ou onglet Mes métiers) ; infobulle dans le menu
+  des addons de la minicarte.
+- Crochetage : les voleurs de la guilde apparaissent sous « Ouvrir un coffre (crochetage) » dans le Catalogue, avec leur
+  compétence (lue dans l'onglet Compétences, sinon estimée d'après le niveau) et un bouton « Chuchoter ».
 - Poisons (voleurs) : icône ajoutée, et les Poisons ne sont plus retirés du profil à chaque connexion.
-- Crochetage : les voleurs de la guilde apparaissent sous « Ouvrir un coffre (crochetage) » dans le Catalogue, avec leur compétence (lue dans l'onglet Compétences, sinon estimée d'après le niveau) et un bouton « Chuchoter ».
+- Correction : icône en point d'interrogation pour la Pêche, l'Herboristerie et le Dépeçage ; les icônes de métier
+  viennent désormais du jeu lui-même.
+- Diagnostic : numéro d'interface du client et langue dans `/comptoir debug`.
+- Paquet CurseForge (`tools/package.ps1`, `tools/package.sh`) et guide de publication (`PUBLIER.md`).
 
 ## 0.1.9
 - Bouton de la minicarte : emblème de la guilde (montagnes blanches sur bleu royal) à la place de l'icône de forge.

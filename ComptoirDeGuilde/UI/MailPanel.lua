@@ -1,5 +1,6 @@
 -- Le Comptoir de Guilde : panneau accroché à la boîte aux lettres
 local _, ns = ...
+local L = ns.L
 local W, Data, Orders = ns.W, ns.Data, ns.Orders
 
 local P = {}
@@ -38,7 +39,7 @@ local function Build()
         r.sub:SetPoint("RIGHT", -86, 0)
         r.sub:SetWordWrap(false)
         r.sub:SetTextColor(0.62, 0.62, 0.62)
-        r.btn = W.Button(r, "Préparer", 80, 22)
+        r.btn = W.Button(r, L["Préparer"], 80, 22)
         r.btn:SetPoint("RIGHT")
         f.rows[i] = r
     end
@@ -78,10 +79,10 @@ local function Build()
     jv.note:SetPoint("TOPLEFT", 18, -222)
     jv.note:SetPoint("RIGHT", -14, 0)
     jv.note:SetSpacing(2)
-    jv.send = W.Button(jv, "Envoyer la commande", 240, 30)
+    jv.send = W.Button(jv, L["Envoyer la commande"], 240, 30)
     jv.send:SetPoint("BOTTOM", 0, 52)
     jv.send:SetScript("OnClick", function() ns.Mail.Send() end)
-    jv.cancel = W.Button(jv, "Annuler", 120, 22)
+    jv.cancel = W.Button(jv, L["Annuler"], 120, 22)
     jv.cancel:SetPoint("BOTTOM", 0, 22)
     jv.cancel:SetScript("OnClick", function() ns.Mail.Cancel() end)
 end
@@ -96,36 +97,36 @@ end
 local function RefreshJob(job)
     local jv = f.jobView
     local o = job.kind == "order" and Orders.FindDraft(job.id) or (ns.G and ns.G.orders[job.id])
-    jv.title:SetText((job.kind == "order" and "Commande #%s" or "Livraison #%s"):format(job.id))
+    jv.title:SetText((job.kind == "order" and L["Commande #%s"] or L["Livraison #%s"]):format(job.id))
     if o then
         jv.icon:SetTexture(Data.RecipeIcon(o.r))
         jv.name:SetText(Orders.ItemLabel(o))
         jv.name:SetTextColor(Data.RecipeColor(o.r))
     end
-    jv.sub:SetText(((job.kind == "order") and "pour %s" or "à livrer à %s"):format(ns.ColoredName(job.to)))
+    jv.sub:SetText(((job.kind == "order") and L["pour %s"] or L["à livrer à %s"]):format(ns.ColoredName(job.to)))
 
     local busy = job.busy
     local nItems = #job.picks
-    SetCheck(jv.checks[1], busy and "wait" or job.toOK, "Destinataire : " .. ns.Short(job.to))
+    SetCheck(jv.checks[1], busy and "wait" or job.toOK, L["Destinataire : "] .. ns.Short(job.to))
     if nItems > 0 then
         SetCheck(jv.checks[2], busy and "wait" or job.itemsOK,
-            (job.kind == "order" and "Composants joints (%d pièce%s)" or "Objets fabriqués joints (%d pièce%s)"):format(nItems, nItems > 1 and "s" or ""))
+            (job.kind == "order" and L["Composants joints (%d pièce%s)"] or L["Objets fabriqués joints (%d pièce%s)"]):format(nItems, nItems > 1 and "s" or ""))
     else
-        SetCheck(jv.checks[2], true, "Aucun composant à joindre")
+        SetCheck(jv.checks[2], true, L["Aucun composant à joindre"])
     end
     SetCheck(jv.checks[3], (job.money or 0) > 0 and (busy and "wait" or (job.moneyOK ~= false)) or nil,
-        (job.money or 0) > 0 and ("Argent : " .. ns.Money(job.money)) or nil)
-    SetCheck(jv.checks[4], job.bodyOK ~= false, job.bodyOK == false and "Message : à écrire à la main" or "Objet et message rédigés")
-    SetCheck(jv.checks[5], true, job.parts > 1 and ("Courrier %d sur %d"):format(job.part, job.parts) or nil)
+        (job.money or 0) > 0 and (L["Argent : "] .. ns.Money(job.money)) or nil)
+    SetCheck(jv.checks[4], job.bodyOK ~= false, job.bodyOK == false and L["Message : à écrire à la main"] or L["Objet et message rédigés"])
+    SetCheck(jv.checks[5], true, job.parts > 1 and (L["Courrier %d sur %d"]):format(job.part, job.parts) or nil)
 
     local notes = {}
-    if busy then notes[#notes + 1] = "Préparation du courrier en cours…" end
-    if not busy and job.itemsOK == false then notes[#notes + 1] = "|cffff5a5aLes pièces jointes ne correspondent pas à la commande. Annulez puis recommencez.|r" end
-    if not busy and job.toOK == false then notes[#notes + 1] = "|cffff5a5aLe destinataire a été modifié.|r" end
-    if (job.money or 0) > 0 then notes[#notes + 1] = "Le jeu vous demandera de confirmer l'envoi d'argent." end
-    notes[#notes + 1] = "Vous pouvez vérifier le courrier dans l'onglet Envoyer avant de l'expédier."
+    if busy then notes[#notes + 1] = L["Préparation du courrier en cours…"] end
+    if not busy and job.itemsOK == false then notes[#notes + 1] = L["|cffff5a5aLes pièces jointes ne correspondent pas à la commande. Annulez puis recommencez.|r"] end
+    if not busy and job.toOK == false then notes[#notes + 1] = L["|cffff5a5aLe destinataire a été modifié.|r"] end
+    if (job.money or 0) > 0 then notes[#notes + 1] = L["Le jeu vous demandera de confirmer l'envoi d'argent."] end
+    notes[#notes + 1] = L["Vous pouvez vérifier le courrier dans l'onglet Envoyer avant de l'expédier."]
     jv.note:SetText(table.concat(notes, "\n"))
-    jv.send:SetText(job.kind == "order" and "Envoyer la commande" or "Envoyer la livraison")
+    jv.send:SetText(job.kind == "order" and L["Envoyer la commande"] or L["Envoyer la livraison"])
     jv.send:SetEnabled(job.ready and true or false)
 end
 
@@ -134,12 +135,12 @@ local function ListItems()
     local drafts = {}
     for _, d in ipairs(ns.MyDrafts()) do drafts[#drafts + 1] = d end
     if #drafts > 0 then
-        items[#items + 1] = { head = "À envoyer" }
+        items[#items + 1] = { head = L["À envoyer"] }
         for _, d in ipairs(drafts) do
             local cont = (d.sentParts or 0) > 0
             items[#items + 1] = {
                 icon = Data.RecipeIcon(d.r), name = Orders.ItemLabel(d),
-                sub = (cont and "suite de la commande pour %s" or "pour %s"):format(ns.ColoredName(d.t)),
+                sub = (cont and L["suite de la commande pour %s"] or L["pour %s"]):format(ns.ColoredName(d.t)),
                 action = function()
                     local ok, err = ns.Mail.PrepareDraft(d)
                     if not ok then ns.Print(err) end
@@ -156,15 +157,15 @@ local function ListItems()
             end
         end
         if #deliveries > 0 then
-            items[#items + 1] = { head = "À livrer" }
+            items[#items + 1] = { head = L["À livrer"] }
             for _, o in ipairs(deliveries) do
                 local r = Data.Recipe(o.r)
                 local need = (o.q or 1) * (r.q or 1)
                 local have = Data.Count(r.o)
                 items[#items + 1] = {
                     icon = Data.RecipeIcon(o.r), name = Orders.ItemLabel(o),
-                    sub = ("pour %s · %s"):format(ns.ColoredName(o.f),
-                        have >= need and ("|cff3fd35cprêt (%d en sacs)|r"):format(have) or ("|cff9d9d9d%d / %d en sacs|r"):format(have, need)),
+                    sub = (L["pour %s · %s"]):format(ns.ColoredName(o.f),
+                        have >= need and (L["|cff3fd35cprêt (%d en sacs)|r"]):format(have) or (L["|cff9d9d9d%d / %d en sacs|r"]):format(have, need)),
                     enabled = have >= need,
                     action = function()
                         local ok, err = ns.Mail.PrepareDelivery(o)
@@ -175,12 +176,12 @@ local function ListItems()
         end
     end
     if #ns.Mail.inbox > 0 then
-        items[#items + 1] = { head = "Dans votre boîte" }
+        items[#items + 1] = { head = L["Dans votre boîte"] }
         for _, m in ipairs(ns.Mail.inbox) do
             local o = m.order
             items[#items + 1] = {
                 icon = Data.RecipeIcon(o.r), name = Orders.ItemLabel(o),
-                sub = m.delivery and ("livraison de %s"):format(ns.ColoredName(o.t)) or ("composants de %s"):format(ns.ColoredName(o.f)),
+                sub = m.delivery and (L["livraison de %s"]):format(ns.ColoredName(o.t)) or (L["composants de %s"]):format(ns.ColoredName(o.f)),
             }
         end
     end
@@ -238,7 +239,7 @@ function P.Refresh()
         end
     end
     local extra = #items - MAXROWS
-    f.more:SetText(extra > 0 and ("%d autre%s élément%s dans la fenêtre du Comptoir."):format(extra, extra > 1 and "s" or "", extra > 1 and "s" or "") or "")
+    f.more:SetText(extra > 0 and (L["%d autre%s élément%s dans la fenêtre du Comptoir."]):format(extra, extra > 1 and "s" or "", extra > 1 and "s" or "") or "")
 end
 
 ns.Listen("MAIL_STATE", P.Refresh)

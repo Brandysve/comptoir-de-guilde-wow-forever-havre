@@ -1,15 +1,16 @@
 -- Le Comptoir de Guilde : fenêtre principale et onglets
 local _, ns = ...
+local L = ns.L
 local W = ns.W
 
 local UI = {}
 ns.UI = UI
 
 local TABS = {
-    { key = "catalog", label = "Catalogue" },
-    { key = "placed", label = "Mes commandes" },
-    { key = "incoming", label = "À fabriquer" },
-    { key = "profs", label = "Mes métiers" },
+    { key = "catalog", label = L["Catalogue"] },
+    { key = "placed", label = L["Mes commandes"] },
+    { key = "incoming", label = L["À fabriquer"] },
+    { key = "profs", label = L["Mes métiers"] },
 }
 
 UI.builders = {}
@@ -27,8 +28,8 @@ local function UpdateTabLabels()
     if not frame then return end
     local n = ns.Orders.IncomingActive()
     local newIn, newOut = ns.Orders.UnseenCount("t"), ns.Orders.UnseenCount("f")
-    local t3 = "À fabriquer" .. (n > 0 and (" |cffffffff(" .. n .. ")|r") or "") .. (newIn > 0 and (" " .. DOT) or "")
-    local t2 = "Mes commandes" .. (newOut > 0 and (" " .. DOT) or "")
+    local t3 = L["À fabriquer"] .. (n > 0 and (" |cffffffff(" .. n .. ")|r") or "") .. (newIn > 0 and (" " .. DOT) or "")
+    local t2 = L["Mes commandes"] .. (newOut > 0 and (" " .. DOT) or "")
     frame.Tabs[3]:SetText(t3)
     frame.Tabs[2]:SetText(t2)
     if PanelTemplates_TabResize then
@@ -112,7 +113,7 @@ end
 
 function UI.Show(tabKey)
     if not ns.G then
-        ns.Print("Vous devez faire partie d'une guilde pour utiliser le Comptoir.")
+        ns.Print(L["Vous devez faire partie d'une guilde pour utiliser le Comptoir."])
         return
     end
     if not frame then Build() end

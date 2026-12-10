@@ -1,17 +1,18 @@
 -- Le Comptoir de Guilde : commandes (brouillons, statuts, notifications)
 local _, ns = ...
+local L = ns.L
 
 local Orders = {}
 ns.Orders = Orders
 
 Orders.STATUS = {
-    draft     = { label = "Brouillon",  color = "9d9d9d", order = 0 },
-    sent      = { label = "Envoyée",    color = "5cb8ff", order = 1 },
-    accepted  = { label = "Acceptée",   color = "ffd100", order = 2 },
-    delivered = { label = "Livrée",     color = "3fd35c", order = 3 },
-    done      = { label = "Terminée",   color = "9d9d9d", order = 4, final = true },
-    declined  = { label = "Refusée",    color = "ff5a5a", order = 4, final = true },
-    cancelled = { label = "Annulée",    color = "9d9d9d", order = 4, final = true },
+    draft     = { label = L["Brouillon"],  color = "9d9d9d", order = 0 },
+    sent      = { label = L["Envoyée"],    color = "5cb8ff", order = 1 },
+    accepted  = { label = L["Acceptée"],   color = "ffd100", order = 2 },
+    delivered = { label = L["Livrée"],     color = "3fd35c", order = 3 },
+    done      = { label = L["Terminée"],   color = "9d9d9d", order = 4, final = true },
+    declined  = { label = L["Refusée"],    color = "ff5a5a", order = 4, final = true },
+    cancelled = { label = L["Annulée"],    color = "9d9d9d", order = 4, final = true },
 }
 
 local AUTO_DONE = 7 * 86400
@@ -49,14 +50,14 @@ function Orders.NewID()
 end
 
 function Orders.ItemLabel(o)
-    local name = ns.Data.RecipeName(o.r) or ("Recette " .. o.r)
+    local name = ns.Data.RecipeName(o.r) or (L["Recette "] .. o.r)
     if (o.q or 1) > 1 then name = name .. " x" .. o.q end
     return name
 end
 
 -- Objet du courrier : « [Comptoir] #ABCDE Robe de lin x2 » (64 caractères au plus)
 function Orders.Subject(o, delivery)
-    local s = ("[Comptoir] #%s %s%s"):format(o.id, delivery and "Livraison : " or "", Orders.ItemLabel(o))
+    local s = ("[Comptoir] #%s %s%s"):format(o.id, delivery and L["Livraison : "] or "", Orders.ItemLabel(o))
     if #s > 64 then s = s:sub(1, 61) .. "..." end
     return s
 end
@@ -68,18 +69,18 @@ end
 
 function Orders.Body(o, part, parts)
     local lines = {
-        ("Commande passée avec l'addon Le Comptoir de Guilde (référence %s)."):format(o.id),
+        (L["Commande passée avec l'addon Le Comptoir de Guilde (référence %s)."]):format(o.id),
         "",
-        ("Recette : %s"):format(ns.Data.RecipeName(o.r) or o.r),
-        ("Quantité : %d"):format(o.q or 1),
+        (L["Recette : %s"]):format(ns.Data.RecipeName(o.r) or o.r),
+        (L["Quantité : %d"]):format(o.q or 1),
     }
     if (o.m or 0) > 0 then
-        lines[#lines + 1] = ("Argent joint : %d po %d pa %d pc"):format(math.floor(o.m / 10000), math.floor(o.m / 100) % 100, o.m % 100)
+        lines[#lines + 1] = (L["Argent joint : %d po %d pa %d pc"]):format(math.floor(o.m / 10000), math.floor(o.m / 100) % 100, o.m % 100)
     end
-    if o.n and o.n ~= "" then lines[#lines + 1] = "Note : " .. o.n end
-    if parts and parts > 1 then lines[#lines + 1] = ("Courrier %d sur %d."):format(part, parts) end
+    if o.n and o.n ~= "" then lines[#lines + 1] = L["Note : "] .. o.n end
+    if parts and parts > 1 then lines[#lines + 1] = (L["Courrier %d sur %d."]):format(part, parts) end
     lines[#lines + 1] = ""
-    lines[#lines + 1] = "Merci !"
+    lines[#lines + 1] = L["Merci !"]
     return table.concat(lines, "\n")
 end
 
@@ -166,17 +167,17 @@ end
 local function Notify(o, old)
     local who, item = nil, Orders.ItemLabel(o)
     if o.t == ns.me and not old and o.s == "sent" then
-        ns.Notify(("Nouvelle commande de %s : %s. Voir l'onglet À fabriquer."):format(ns.ColoredName(o.f), item))
+        ns.Notify((L["Nouvelle commande de %s : %s. Voir l'onglet À fabriquer."]):format(ns.ColoredName(o.f), item))
         PlaySound(SOUNDKIT and SOUNDKIT.TELL_MESSAGE or 3081)
         return
     end
     if o.f == ns.me and old and old.s ~= o.s then
         who = ns.ColoredName(o.t)
-        if o.s == "accepted" then ns.Notify(("%s a accepté votre commande : %s."):format(who, item))
-        elseif o.s == "declined" then ns.Notify(("%s a refusé votre commande : %s. Vos composants vous seront renvoyés."):format(who, item))
-        elseif o.s == "delivered" then ns.Notify(("%s a livré votre commande : %s. Passez à la boîte aux lettres."):format(who, item)) end
+        if o.s == "accepted" then ns.Notify((L["%s a accepté votre commande : %s."]):format(who, item))
+        elseif o.s == "declined" then ns.Notify((L["%s a refusé votre commande : %s. Vos composants vous seront renvoyés."]):format(who, item))
+        elseif o.s == "delivered" then ns.Notify((L["%s a livré votre commande : %s. Passez à la boîte aux lettres."]):format(who, item)) end
     elseif o.t == ns.me and old and old.s ~= o.s and o.s == "cancelled" then
-        ns.Notify(("%s a annulé sa commande : %s. Pensez à lui renvoyer le courrier."):format(ns.ColoredName(o.f), item))
+        ns.Notify((L["%s a annulé sa commande : %s. Pensez à lui renvoyer le courrier."]):format(ns.ColoredName(o.f), item))
     end
 end
 
