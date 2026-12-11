@@ -132,7 +132,11 @@ local function newClient(short, opts)
         IsTradeSkillGuild = function() return false end,
         GetBaseProfessionInfo = function() return { professionID = 197, professionName = "Couture" } end,
         GetAllRecipeIDs = function() local t = {} for id in pairs(recipes) do t[#t + 1] = id end return t end,
-        GetRecipeInfo = function(id) return recipes[id] and { learned = true } or nil end,
+        GetRecipeInfo = function(id) return recipes[id] and { learned = true, categoryID = recipes[id].cat } or nil end,
+        -- catégories du jeu : 10 « Armure » contient 11 « Robes » ; 20 « Tissu » (renvoyées en plusieurs valeurs)
+        GetCategories = function() return 10, 20 end,
+        GetSubCategories = function(id) if id == 10 then return 11 end end,
+        GetCategoryInfo = function(id) return ({ [10] = { name = "Armure" }, [11] = { name = "Robes" }, [20] = { name = "Tissu" } })[id] end,
         GetRecipeSchematic = function(id)
             local r = recipes[id]
             if not r then return nil end
@@ -225,8 +229,8 @@ check(ns.Orders.ParseSubject("[Atelier] #XY3ZW Robe") == "XY3ZW", "anciens courr
 -- 2. Scénario de guilde
 ---------------------------------------------------------------------------
 local RECIPES = {
-    [2385] = { name = "Robe de lin brune", out = 2568, reag = { { 2996, 3 }, { 2320, 1 } } },
-    [2963] = { name = "Rouleau d'étoffe de lin", out = 2996, reag = { { 2589, 2 } } },
+    [2385] = { name = "Robe de lin brune", out = 2568, reag = { { 2996, 3 }, { 2320, 1 } }, cat = 11 },
+    [2963] = { name = "Rouleau d'étoffe de lin", out = 2996, reag = { { 2589, 2 } }, cat = 20 },
 }
 local alice = newClient("Alice Durand", { recipes = RECIPES, class = "PRIEST" })
 local bob = newClient("Bob", { bags = { [2996] = 6, [2320] = 2 } })
@@ -312,6 +316,24 @@ alice2.login()
 advance(60)
 check(alice2.ns.G.orders[o2.id] ~= nil and alice2.ns.G.orders[o2.id].s == "sent", "Alice reçoit à sa connexion la commande passée en son absence")
 check(alice2.ns.G.orders[o.id] ~= nil, "Alice garde l'historique après reconnexion")
+
+-- Catégories des métiers, comme dans la fenêtre du jeu
+local ap = alice.ns.G.profiles["Alice Durand"].p[197]
+check(ap.rc ~= nil and ap.cn and ap.cn[11] == "Robes" and ap.cn[20] == "Tissu", "l'artisane publie les catégories de ses recettes")
+check(alice.ns.UnpackIDs(ap.r)[1] == 2385, "recettes publiées dans l'ordre du jeu (Robes avant Tissu)")
+local cl = bob.ns.Data.CategoryList(197)
+check(#cl == 2 and cl[1].name == "Robes" and cl[2].name == "Tissu", "liste des catégories dans l'ordre du jeu")
+local g = bob.ns.Data.GroupByCategory(bob.ns.Data.SearchRecipes("", 197), 197, nil, nil)
+check(#g == 4 and g[1].kind == "cat" and g[1].text == "Robes" and g[2].rid == 2385 and g[3].text == "Tissu" and g[4].rid == 2963,
+    "catalogue rangé par catégorie avec un titre par groupe")
+g = bob.ns.Data.GroupByCategory(bob.ns.Data.SearchRecipes("", 197), 197, { [11] = true }, nil)
+check(#g == 3 and g[1].collapsed and g[2].text == "Tissu", "un groupe replié cache ses recettes")
+g = bob.ns.Data.GroupByCategory(bob.ns.Data.SearchRecipes("", 197), 197, nil, 20)
+check(#g == 2 and g[1].text == "Tissu" and g[2].rid == 2963, "menu : une seule catégorie affichée")
+g = bob.ns.Data.GroupByCategory(bob.ns.Data.SearchRecipes("robe", 197), 197, nil, nil)
+check(#g == 2 and g[2].rid == 2385, "la recherche fonctionne à l'intérieur des catégories")
+local mrc = bob.ns.Data.MemberRecipes("Alice Durand", "", 197)
+check(mrc[2] and mrc[2].kind == "sub" and mrc[2].text == "Robes" and mrc[3].rid == 2385, "vue Artisans : sous-titres de catégorie")
 
 -- Crochetage : un voleur avec la compétence chiffrée, un autre sans (estimée d'après le niveau)
 local remi = newClient("Rémi", { class = "ROGUE", lockSkill = 175 })
@@ -498,6 +520,12 @@ local function UISmoke(c)
     try("catalogue, vue Objets", function() cat:Refresh() end)
     try("catalogue, sélection d'une recette", function() cat.selRid = 2385 cat:Refresh() end)
     try("catalogue, vue Artisans", function() cat.mode = "members" cat.selMember = "Alice Durand" cat:Refresh() end)
+    try("catalogue, Couture rangée par catégorie", function()
+        cat.mode = "items" cat.prof = 197 cat.cat = nil cat:Refresh()
+        cat.collapsed[197] = { [11] = true } cat:Refresh()
+        cat.cat = 20 cat:Refresh() cat:Repaint()
+        cat.prof = nil cat.cat = nil cat.collapsed = {}
+    end)
     try("catalogue, fiche crochetage", function() cat.mode = "items" cat.selRid = ns.Data.LOCK_RID cat:Refresh() cat:Repaint() end)
     try("catalogue, voleur en vue Artisans", function() cat.mode = "members" cat.selMember = "Rémi Lame" cat:Refresh() end)
     try("chuchoter à un voleur", function() env.ChatFrame_SendTell = function(n) whispered = n end cat.Act(ns.Data.LOCK_RID, "Rémi Lame") end)

@@ -5,7 +5,7 @@
 ## Category: Professions
 ## Category-frFR: Métiers
 ## Author: Brandon (Le Havre des Cimes)
-## Version: 0.1.10
+## Version: 0.1.11
 ## X-Website: https://github.com/Brandysve/comptoir-de-guilde-wow-forever-havre
 ## SavedVariables: AtelierDeGuildeDB
 ## IconTexture: Interface\Icons\INV_Crate_01

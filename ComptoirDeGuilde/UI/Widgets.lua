@@ -77,7 +77,8 @@ function W.RowBase(row)
 end
 
 -- Liste défilante (ScrollBox moderne). build(row) une fois par ligne, update(row, data) à chaque affichage.
-function W.List(parent, extent, build, update)
+-- extentFn(data) facultatif : hauteur propre à chaque ligne (titres de catégorie plus bas que les recettes)
+function W.List(parent, extent, build, update, extentFn)
     local rows = {}
     local box = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
     local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
@@ -86,7 +87,11 @@ function W.List(parent, extent, build, update)
     bar:SetPoint("TOPLEFT", box, "TOPRIGHT", 2, -2)
     bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 2, 2)
     local view = CreateScrollBoxListLinearView()
-    view:SetElementExtent(extent)
+    if extentFn and view.SetElementExtentCalculator then
+        view:SetElementExtentCalculator(function(_, data) return extentFn(data) or extent end)
+    else
+        view:SetElementExtent(extent)
+    end
     view:SetElementInitializer("Button", function(row, data)
         if not row.built then
             row.built = true

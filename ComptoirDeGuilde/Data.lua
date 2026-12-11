@@ -309,7 +309,7 @@ function Data.Invalidate() index = nil end
 
 function Data.Index()
     if index then return index end
-    index = { byRecipe = {}, list = {}, profs = {}, icons = {} }
+    index = { byRecipe = {}, list = {}, profs = {}, icons = {}, cats = {} }
     if not ns.G then return index end
     for name, p in pairs(ns.G.profiles) do
         if type(p.p) == "table" and Data.InGuild(name) then
@@ -318,6 +318,7 @@ function Data.Index()
                 if prof.i and not index.icons[k] then index.icons[k] = prof.i end
                 local rids = ns.UnpackIDs(prof.r)
                 if k == Data.LOCK then rids = { Data.LOCK_RID } end
+                Data.MergeCategories(index, k, prof, rids)
                 for _, rid in ipairs(rids) do
                     local e = index.byRecipe[rid]
                     if not e then
@@ -331,6 +332,100 @@ function Data.Index()
         end
     end
     return index
+end
+
+---------------------------------------------------------------------------
+-- Catégories de recettes (celles de la fenêtre de métier du jeu)
+---------------------------------------------------------------------------
+-- Catégorie de chaque recette d'un profil : { [rid] = catID }, ou nil si l'artisan n'a pas
+-- encore publié ses catégories (version antérieure à la 0.1.11).
+function Data.ProfileCategories(prof, rids)
+    if type(prof.rc) ~= "string" or prof.rc == "" then return nil end
+    local of, i = {}, 1
+    for _, run in ipairs(ns.UnpackReagents(prof.rc)) do
+        for _ = 1, run[2] do
+            local rid = rids[i]
+            if rid then of[rid] = run[1] end
+            i = i + 1
+        end
+    end
+    return of
+end
+
+-- Fusionne les catégories de tous les artisans d'un métier : ordre du jeu, noms, catégorie et position de chaque recette
+function Data.MergeCategories(idx, k, prof, rids)
+    local of = Data.ProfileCategories(prof, rids)
+    if not of then return end
+    local c = idx.cats[k]
+    if not c then
+        c = { order = {}, known = {}, names = {}, of = {}, pos = {}, n = 0 }
+        idx.cats[k] = c
+    end
+    for i, rid in ipairs(rids) do
+        local cat = of[rid] or 0
+        if cat ~= 0 and not c.known[cat] then
+            c.known[cat] = true
+            c.order[#c.order + 1] = cat
+        end
+        if not c.of[rid] then
+            c.of[rid] = cat
+            c.n = c.n + 1
+            c.pos[rid] = c.n
+        end
+    end
+    if type(prof.cn) == "table" then
+        for id, name in pairs(prof.cn) do
+            if not c.names[id] then c.names[id] = name end
+        end
+    end
+end
+
+function Data.CategoryName(k, cat)
+    local c = Data.Index().cats[k]
+    if cat == 0 or not c then return L["Autres"] end
+    return c.names[cat] or L["Autres"]
+end
+
+-- Catégories d'un métier, dans l'ordre du jeu (pour le menu). « Autres » en dernier s'il y en a.
+function Data.CategoryList(k)
+    local c = Data.Index().cats[k]
+    local out = {}
+    if not c then return out end
+    for _, id in ipairs(c.order) do out[#out + 1] = { id = id, name = c.names[id] or L["Autres"] } end
+    for _, e in ipairs(Data.Index().list) do
+        if e.prof == k and (c.of[e.rid] or 0) == 0 then
+            out[#out + 1] = { id = 0, name = L["Autres"] }
+            break
+        end
+    end
+    return out
+end
+
+-- Range une liste de recettes d'un métier par catégorie, comme la fenêtre du jeu.
+-- collapsed[cat] = true replie le groupe ; onlyCat limite à une catégorie.
+function Data.GroupByCategory(items, k, collapsed, onlyCat)
+    local c = Data.Index().cats[k]
+    if not c then return items end
+    local groups = {}
+    for _, it in ipairs(items) do
+        local cat = c.of[it.rid] or 0
+        groups[cat] = groups[cat] or {}
+        table.insert(groups[cat], it)
+    end
+    local seq = {}
+    for _, id in ipairs(c.order) do seq[#seq + 1] = id end
+    seq[#seq + 1] = 0
+    local out = {}
+    for _, id in ipairs(seq) do
+        local g = groups[id]
+        if g and (onlyCat == nil or onlyCat == id) then
+            table.sort(g, function(a, b) return (c.pos[a.rid] or 1e9) < (c.pos[b.rid] or 1e9) end)
+            local closed = collapsed and collapsed[id]
+            out[#out + 1] = { kind = "cat", cat = id, prof = k, text = Data.CategoryName(k, id), count = #g, collapsed = closed }
+            if not closed then for _, it in ipairs(g) do out[#out + 1] = it end end
+        end
+    end
+    return out
 end
 
 -- « 175 / 300 », ou « ~150 / 300 (estimé) » quand le jeu ne donne pas le chiffre
@@ -455,12 +550,33 @@ function Data.MemberRecipes(name, query, profFilter)
                     rows[#rows + 1] = { kind = "recipe", rid = rid, prof = k, name = nm, crafter = name }
                 end
             end
-            table.sort(rows, function(a, b)
-                if (a.name ~= nil) ~= (b.name ~= nil) then return a.name ~= nil end
-                return (a.name or "") < (b.name or "")
-            end)
+            local of = (k ~= Data.LOCK) and Data.ProfileCategories(prof, rids) or nil
+            if of then
+                -- ordre du jeu, avec un sous-titre par catégorie
+                local pos = {}
+                for i, rid in ipairs(rids) do pos[rid] = i end
+                table.sort(rows, function(a, b) return pos[a.rid] < pos[b.rid] end)
+                local grouped, lastCat = {}, nil
+                for _, r in ipairs(rows) do
+                    local cat = of[r.rid] or 0
+                    if cat ~= lastCat then
+                        local nm = (cat ~= 0 and type(prof.cn) == "table" and prof.cn[cat]) or L["Autres"]
+                        grouped[#grouped + 1] = { kind = "sub", text = nm }
+                        lastCat = cat
+                    end
+                    grouped[#grouped + 1] = r
+                end
+                rows = grouped
+            else
+                table.sort(rows, function(a, b)
+                    if (a.name ~= nil) ~= (b.name ~= nil) then return a.name ~= nil end
+                    return (a.name or "") < (b.name or "")
+                end)
+            end
             if #rows > 0 then
-                local detail = (k == Data.LOCK) and Data.SkillText(prof) or (L["%d / %d · %d recettes"]):format(prof.s or 0, prof.m or 0, #rows)
+                local nRec = 0
+                for _, r in ipairs(rows) do if r.kind == "recipe" then nRec = nRec + 1 end end
+                local detail = (k == Data.LOCK) and Data.SkillText(prof) or (L["%d / %d · %d recettes"]):format(prof.s or 0, prof.m or 0, nRec)
                 out[#out + 1] = { kind = "header", prof = k, text = ("%s  |cff9d9d9d%s|r"):format(prof.n or "?", detail) }
                 for _, r in ipairs(rows) do out[#out + 1] = r end
             end

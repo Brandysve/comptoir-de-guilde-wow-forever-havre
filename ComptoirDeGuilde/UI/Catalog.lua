@@ -6,6 +6,8 @@ local W, Data = ns.W, ns.Data
 ns.UI.Register("catalog", function(page)
     page.mode = "items"
     page.prof = nil
+    page.cat = nil          -- catégorie choisie dans le menu (nil = toutes)
+    page.collapsed = {}     -- [métier] = { [catégorie] = true } : groupes repliés
 
     ---------------------------------------------------------------------
     -- Barre d'outils : recherche, filtres de métier, bascule de vue
@@ -67,7 +69,23 @@ ns.UI.Register("catalog", function(page)
         row.sub:SetTextColor(0.62, 0.62, 0.62)
         row.dot = W.StatusDot(row)
         row.dot:SetPoint("RIGHT", -6, 0)
+        -- titre de catégorie (comme dans la fenêtre de métier)
+        row.toggle = row:CreateTexture(nil, "ARTWORK")
+        row.toggle:SetSize(14, 14)
+        row.toggle:SetPoint("LEFT", 6, 0)
+        row.catText = W.Text(row, "GameFontNormal")
+        row.catText:SetPoint("LEFT", row.toggle, "RIGHT", 6, 0)
+        row.catText:SetPoint("RIGHT", -8, 0)
+        row.catText:SetWordWrap(false)
         row:SetScript("OnClick", function(self)
+            if self.data.kind == "cat" then
+                local k = self.data.prof
+                page.collapsed[k] = page.collapsed[k] or {}
+                page.collapsed[k][self.data.cat] = not page.collapsed[k][self.data.cat] or nil
+                PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+                Refresh()
+                return
+            end
             if self.data.rid then page.selRid = self.data.rid else page.selMember = self.data.name end
             PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
             list:Refresh()
@@ -78,6 +96,19 @@ ns.UI.Register("catalog", function(page)
         end)
         row:SetScript("OnLeave", GameTooltip_Hide)
     end, function(row, d)
+        local isCat = d.kind == "cat"
+        row.toggle:SetShown(isCat)
+        row.catText:SetShown(isCat)
+        row.icon:SetShown(not isCat)
+        row.name:SetShown(not isCat)
+        row.sub:SetShown(not isCat)
+        if isCat then
+            row.toggle:SetTexture(d.collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+            row.catText:SetText(("%s  |cff9d9d9d(%d)|r"):format(d.text, d.count))
+            row.dot:Hide()
+            row.sel:Hide()
+            return
+        end
         if d.rid then
             row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
             row.icon:SetTexture(Data.RecipeIcon(d.rid, d.prof))
@@ -116,7 +147,54 @@ ns.UI.Register("catalog", function(page)
             row.dot:SetOnline(Data.IsOnline(d.name))
             row.sel:SetShown(page.selMember == d.name)
         end
+    end, function(d) return d.kind == "cat" and 24 or 40 end)
+
+    ---------------------------------------------------------------------
+    -- Menu des catégories (visible quand un métier est filtré dans la vue Objets)
+    ---------------------------------------------------------------------
+    local catBtn = W.Button(left, "", 280, 22)
+    catBtn:SetPoint("TOPLEFT", 8, -6)
+    catBtn:SetPoint("RIGHT", -8, 0)
+    catBtn.arrow = catBtn:CreateTexture(nil, "OVERLAY")
+    catBtn.arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+    catBtn.arrow:SetSize(18, 18)
+    catBtn.arrow:SetPoint("RIGHT", -4, 0)
+    catBtn:Hide()
+
+    local catMenu = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
+    catMenu:SetFrameStrata("DIALOG")
+    catMenu:SetPoint("TOPLEFT", catBtn, "BOTTOMLEFT", 0, -2)
+    catMenu:SetPoint("TOPRIGHT", catBtn, "BOTTOMRIGHT", 0, -2)
+    catMenu:EnableMouse(true)
+    catMenu:Hide()
+    catMenu.bg = catMenu:CreateTexture(nil, "BACKGROUND", nil, -1)
+    catMenu.bg:SetAllPoints()
+    catMenu.bg:SetColorTexture(0.05, 0.05, 0.06, 0.97)
+    local catList = W.List(catMenu, 20, function(row)
+        W.RowBase(row)
+        row.text = W.Text(row, "GameFontHighlightSmall")
+        row.text:SetPoint("LEFT", 8, 0)
+        row.text:SetPoint("RIGHT", -6, 0)
+        row.text:SetWordWrap(false)
+        row:SetScript("OnClick", function(self)
+            page.cat = self.data.id
+            catMenu:Hide()
+            PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+            Refresh()
+        end)
+    end, function(row, d)
+        row.text:SetText(d.name)
+        row.sel:SetShown(page.cat == d.id)
     end)
+    catBtn:SetScript("OnClick", function()
+        if catMenu:IsShown() then catMenu:Hide() return end
+        local items = { { id = nil, name = L["Toutes les catégories"] } }
+        for _, c in ipairs(Data.CategoryList(page.prof)) do items[#items + 1] = c end
+        catMenu:SetHeight(math.min(#items * 20 + 10, 320))
+        catList:SetData(items)
+        catMenu:Show()
+    end)
+    page:HookScript("OnHide", function() catMenu:Hide() end)
 
     -- Action d'une ligne d'artisan : commander une recette, ou chuchoter au voleur pour un coffre
     function page.Act(rid, name)
@@ -302,14 +380,17 @@ ns.UI.Register("catalog", function(page)
             if d.kind == "recipe" and d.crafter ~= ns.me then page.Act(d.rid, d.crafter) end
         end)
     end, function(row, d)
-        local isHead = d.kind == "header"
+        local isHead = d.kind == "header" or d.kind == "sub"
         row:SetEnabled(not isHead)
         row.head:SetShown(isHead)
         row.icon:SetShown(not isHead)
         row.text:SetShown(not isHead)
         row.btn:SetShown(not isHead and d.crafter ~= ns.me)
         if isHead then
-            row.head:SetText(d.text)
+            row.head:SetFontObject(d.kind == "sub" and GameFontNormalSmall or GameFontNormal)
+            row.head:SetText(d.kind == "sub" and ("|cffc8b27a" .. d.text .. "|r") or d.text)
+            row.head:ClearAllPoints()
+            row.head:SetPoint("BOTTOMLEFT", d.kind == "sub" and 14 or 6, 4)
         else
             row.btn:SetText(Data.IsLock(d.rid) and L["Chuchoter"] or L["Commander"])
             row.icon:SetTexture(Data.RecipeIcon(d.rid, d.prof))
@@ -362,6 +443,8 @@ ns.UI.Register("catalog", function(page)
                 c:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
                 c:SetScript("OnClick", function(self)
                     if page.prof == self.key then page.prof = nil else page.prof = self.key end
+                    page.cat = nil
+                    catMenu:Hide()
                     Refresh()
                 end)
                 c:SetScript("OnEnter", function(self)
@@ -399,9 +482,24 @@ ns.UI.Register("catalog", function(page)
         RefreshModeButtons()
         local q = search:GetText()
         local items
+        local hasCats = page.mode == "items" and page.prof and Data.Index().cats[page.prof] ~= nil
+        catBtn:SetShown(hasCats and true or false)
+        if not hasCats then catMenu:Hide() end
+        list.box:SetPoint("TOPLEFT", 4, hasCats and -32 or -4)
         if page.mode == "items" then
             items = Data.SearchRecipes(q, page.prof)
             if #items == 1 then page.selRid = items[1].rid end
+            if hasCats then
+                if page.cat ~= nil then
+                    local exists = false
+                    for _, c in ipairs(Data.CategoryList(page.prof)) do if c.id == page.cat then exists = true end end
+                    if not exists then page.cat = nil end
+                end
+                catBtn:SetText((L["Catégorie : %s"]):format(page.cat == nil and L["Toutes les catégories"] or Data.CategoryName(page.prof, page.cat)))
+                -- en recherche, on déplie tout pour ne rien cacher
+                local collapsed = (ns.Trim(q) == "") and page.collapsed[page.prof] or nil
+                items = Data.GroupByCategory(items, page.prof, collapsed, page.cat)
+            end
         else
             items = Data.SearchMembers(q, page.prof)
             if #items == 1 then page.selMember = items[1].name end

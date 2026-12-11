@@ -1,5 +1,13 @@
 # Historique des versions
 
+## 0.1.11 (bêta)
+- **Catégories des métiers** dans le Catalogue, comme dans la fenêtre du jeu (Campement, Composants, Pierres d'âme,
+  Casques en mailles…). En filtrant un métier, les recettes sont rangées par catégorie, dans l'ordre du jeu, avec des
+  titres repliables ; un menu « Catégorie » permet de n'en afficher qu'une. La recherche fonctionne à l'intérieur.
+- Vue Artisans : les recettes d'un membre sont aussi rangées par catégorie.
+- Les catégories apparaissent quand l'artisan a la 0.1.11 et rouvre ses métiers ; avant cela, ses recettes restent
+  affichées comme avant.
+
 ## 0.1.10 (bêta)
 - **Utilisable par toutes les guildes de WoW Forever** et prêt pour CurseForge.
 - **Version anglaise** : l'interface suit la langue du client (français ou anglais). Un joueur anglais et un joueur

@@ -25,6 +25,41 @@ local function Publish()
     ns.Debounce("publish", 3, function() ns.Sync.SendProfile(ns.me, 2) end)
 end
 
+-- Les fonctions de catégories renvoient soit une table, soit plusieurs valeurs selon les versions du client
+local function AsList(...)
+    local t = { ... }
+    if #t == 1 and type(t[1]) == "table" then return t[1] end
+    return t
+end
+
+-- Ordre des catégories tel qu'affiché dans la fenêtre de métier (parcours des catégories et sous-catégories)
+local function CategoryOrder()
+    local order, seen = {}, {}
+    if not C_TradeSkillUI.GetCategories then return order end
+    local function walk(id)
+        if not id or seen[id] then return end
+        seen[id] = true
+        order[#order + 1] = id
+        if C_TradeSkillUI.GetSubCategories then
+            for _, sub in ipairs(AsList(C_TradeSkillUI.GetSubCategories(id))) do walk(sub) end
+        end
+    end
+    for _, id in ipairs(AsList(C_TradeSkillUI.GetCategories())) do walk(id) end
+    return order
+end
+
+local function CategoryName(id)
+    local ok, info = pcall(C_TradeSkillUI.GetCategoryInfo, id)
+    return ok and type(info) == "table" and info.name or nil
+end
+
+local function SameNames(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+    for k, v in pairs(a) do if b[k] ~= v then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+end
+
 function Scanner.Scan()
     if not ns.G or not C_TradeSkillUI then return end
     if C_TradeSkillUI.IsTradeSkillReady and not C_TradeSkillUI.IsTradeSkillReady() then return end
@@ -45,11 +80,13 @@ function Scanner.Scan()
     if not key then return end
 
     local ids = C_TradeSkillUI.GetAllRecipeIDs() or {}
-    local learned = {}
-    for _, rid in ipairs(ids) do
+    local learned, catOf, gamePos = {}, {}, {}
+    for pos, rid in ipairs(ids) do
         local ri = C_TradeSkillUI.GetRecipeInfo(rid)
         if ri and ri.learned and not ri.isRecraft and not ri.isDummyRecipe and not ri.isGatheringRecipe then
             learned[#learned + 1] = rid
+            catOf[rid] = ri.categoryID or 0
+            gamePos[rid] = pos
             if not ns.db.recipes[rid] then
                 local r = ns.Data.FromSchematic(rid, key)
                 if r then ns.db.recipes[rid] = r end
@@ -59,7 +96,31 @@ function Scanner.Scan()
         end
     end
     if #learned == 0 then return end
-    table.sort(learned)
+
+    -- Recettes rangées comme dans la fenêtre du jeu : par catégorie, puis dans l'ordre du jeu.
+    -- « rc » donne la catégorie et le nombre de recettes de chaque groupe, « cn » les noms des catégories.
+    local rank, names = {}, {}
+    for i, id in ipairs(CategoryOrder()) do rank[id] = i end
+    local extra = 100000
+    for _, rid in ipairs(learned) do
+        local c = catOf[rid]
+        if c ~= 0 and not rank[c] then extra = extra + 1 rank[c] = extra end
+        if c ~= 0 and not names[c] then names[c] = CategoryName(c) end
+    end
+    rank[0] = math.huge
+    table.sort(learned, function(a, b)
+        local ra, rb = rank[catOf[a]], rank[catOf[b]]
+        if ra ~= rb then return ra < rb end
+        return gamePos[a] < gamePos[b]
+    end)
+    local runs, last = {}, nil
+    for _, rid in ipairs(learned) do
+        local c = catOf[rid]
+        if c ~= last then runs[#runs + 1] = { c, 0 } last = c end
+        runs[#runs][2] = runs[#runs][2] + 1
+    end
+    local rc = ns.PackReagents(runs)   -- même format « id*n,id*n »
+    local hasCats = next(names) ~= nil
 
     local packed = ns.PackIDs(learned)
     local name = (info and info.name) or (base and base.professionName) or "?"
@@ -76,11 +137,13 @@ function Scanner.Scan()
 
     local icon = info and info.icon
     local cur = prof.p[key]
-    if cur and cur.r == packed and cur.s == skill and cur.m == max and cur.n == name and cur.i == icon then
+    if cur and cur.r == packed and cur.s == skill and cur.m == max and cur.n == name and cur.i == icon
+        and cur.rc == (hasCats and rc or nil) and SameNames(cur.cn, hasCats and names or nil) then
         ns.Changed("DATA_CHANGED")
         return
     end
-    prof.p[key] = { n = name, s = skill, m = max, r = packed, i = icon }
+    prof.p[key] = { n = name, s = skill, m = max, r = packed, i = icon,
+        rc = hasCats and rc or nil, cn = hasCats and names or nil }
     prof.c = ns.myClass
     prof.v = ns.Now()
     ns.Data.Invalidate()
