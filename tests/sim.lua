@@ -443,6 +443,23 @@ check(#carole.prints == nPrints + 1, "mode verbeux : erreur affichée dans le ch
 for i = 1, 350 do carole.ns.Info("ligne " .. i) end
 check(#carole.ns.db.log == 300, "journal limité à 300 lignes")
 
+-- Nom d'un enchantement reçu d'un membre anglais : affiché dans la langue de notre client
+bob.ns.db.recipes[13746] = { o = 0, q = 1, n = "Enchant Cloak - Greater Defense", g = "", k = 333 }
+bob.env.C_Spell = { GetSpellName = function(id) if id == 13746 then return "Ench. de cape (Défense supérieure)" end end }
+bob.ns.Data.ClearNameCache()
+check(bob.ns.Data.RecipeName(13746) == "Ench. de cape (Défense supérieure)", "enchantement affiché dans la langue du client, pas celle de l'artisan")
+bob.env.C_Spell = nil
+bob.ns.Data.ClearNameCache()
+check(bob.ns.Data.RecipeName(13746) == "Enchant Cloak - Greater Defense", "nom reçu utilisé en dernier recours")
+bob.ns.Data.ClearNameCache()
+-- Nom de métier publié en anglais par un artisan : affiché dans la langue du client
+bob.ns.G.profiles["Zed Test"] = { v = 1, c = "MAGE", p = { [202] = { n = "Engineering", s = 50, m = 75, r = "" } } }
+bob.ns.Data.Invalidate()
+bob.env.C_TradeSkillUI.GetProfessionInfoBySkillLineID = function(k) if k == 202 then return { professionName = "Ingénierie" } end end
+check(bob.ns.Data.ProfName(202) == "Ingénierie", "nom de métier dans la langue du client")
+bob.ns.G.profiles["Zed Test"] = nil
+bob.ns.Data.Invalidate()
+
 -- Joueur au client anglais dans la même guilde
 local una = newClient("Unit", { locale = "enUS", bags = { [2589] = 10 } })
 una.login()
@@ -525,6 +542,8 @@ local function UISmoke(c)
     newMock = function()
         local o = {}
         return setmetatable(o, { __index = function(t, k)
+            -- Comme dans le jeu : les méthodes et sous-cadres (Majuscule) existent, un champ absent vaut nil
+            if type(k) == "string" and k:match("^%l") then return nil end
             local m = member(k)
             rawset(t, k, m)
             return m

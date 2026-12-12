@@ -346,9 +346,12 @@ function Data.RecipeName(rid)
     if nameCache[rid] then return nameCache[rid] end
     local r = Data.Recipe(rid)
     local name
+    -- Toujours dans la langue de NOTRE client : l'objet produit, sinon le sort de la recette
+    -- (enchantements). Le nom reçu d'un autre membre (r.n) peut être dans sa langue à lui :
+    -- il ne sert qu'en dernier recours.
     if r and r.o and r.o > 0 then name = Data.ItemName(r.o) end
+    if not name and rid > 0 and C_Spell and C_Spell.GetSpellName then name = C_Spell.GetSpellName(rid) end
     if not name and r and r.n then name = r.n end
-    if not name and C_Spell and C_Spell.GetSpellName then name = C_Spell.GetSpellName(rid) end
     if name then
         nameCache[rid] = name
         return name
@@ -500,7 +503,7 @@ end
 function Data.CategoryName(k, cat)
     local c = Data.Index().cats[k]
     if cat == 0 or not c then return L["Autres"] end
-    return c.names[cat] or L["Autres"]
+    return Data.LocalCategoryName(cat, c.names[cat]) or L["Autres"]
 end
 
 -- Catégories d'un métier, dans l'ordre du jeu (pour le menu). « Autres » en dernier s'il y en a.
@@ -508,7 +511,7 @@ function Data.CategoryList(k)
     local c = Data.Index().cats[k]
     local out = {}
     if not c then return out end
-    for _, id in ipairs(c.order) do out[#out + 1] = { id = id, name = c.names[id] or L["Autres"] } end
+    for _, id in ipairs(c.order) do out[#out + 1] = { id = id, name = Data.CategoryName(k, id) } end
     for _, e in ipairs(Data.Index().list) do
         if e.prof == k and (c.of[e.rid] or 0) == 0 then
             out[#out + 1] = { id = 0, name = L["Autres"] }
@@ -551,14 +554,42 @@ function Data.SkillText(prof)
     return ("%d / %d"):format(prof.s or 0, prof.m or 0)
 end
 
+-- Nom du métier dans la langue de notre client (le nom publié par un artisan peut être dans la sienne)
+local profNames = {}
 function Data.ProfName(k)
-    local idx = Data.Index()
-    return idx.profs[k] or (L["Métier "] .. tostring(k))
+    if k == Data.LOCK then return L["Crochetage"] end
+    if profNames[k] then return profNames[k] end
+    local name
+    if C_TradeSkillUI and C_TradeSkillUI.GetProfessionInfoBySkillLineID then
+        local ok, info = pcall(C_TradeSkillUI.GetProfessionInfoBySkillLineID, k)
+        if ok and type(info) == "table" and info.professionName and info.professionName ~= "" then name = info.professionName end
+    end
+    if not name and ns.Scanner then
+        local mine = ns.Scanner.MyProfessions()[k]
+        if mine then name = mine.name end
+    end
+    if name then profNames[k] = name return name end
+    return Data.Index().profs[k] or (L["Métier "] .. tostring(k))
+end
+
+-- Nom d'une catégorie dans la langue de notre client si le jeu la connaît, sinon celui de l'artisan
+local catNames = {}
+function Data.LocalCategoryName(cat, fallback)
+    if not cat or cat <= 0 then return fallback end
+    if catNames[cat] == nil then
+        local name = false
+        if C_TradeSkillUI and C_TradeSkillUI.GetCategoryInfo then
+            local ok, info = pcall(C_TradeSkillUI.GetCategoryInfo, cat)
+            if ok and type(info) == "table" and info.name and info.name ~= "" then name = info.name end
+        end
+        catNames[cat] = name
+    end
+    return catNames[cat] or fallback
 end
 
 function Data.ProfList()
     local out = {}
-    for k, n in pairs(Data.Index().profs) do out[#out + 1] = { key = k, name = n } end
+    for k in pairs(Data.Index().profs) do out[#out + 1] = { key = k, name = Data.ProfName(k) } end
     table.sort(out, function(a, b)
         local oa = Data.PROF[a.key] and Data.PROF[a.key].order or 99
         local ob = Data.PROF[b.key] and Data.PROF[b.key].order or 99
@@ -630,7 +661,7 @@ function Data.SearchMembers(query, profFilter)
                 local hit = Matches(query, ns.Short(name))
                 if not hit then
                     for k, prof in pairs(p.p) do
-                        if (not profFilter or k == profFilter) and Matches(query, prof.n) then hit = true break end
+                        if (not profFilter or k == profFilter) and (Matches(query, Data.ProfName(k)) or Matches(query, prof.n)) then hit = true break end
                     end
                 end
                 if hit then out[#out + 1] = { name = name, profile = p } end
@@ -676,7 +707,8 @@ function Data.MemberRecipes(name, query, profFilter)
             end
             local of = (k ~= Data.LOCK) and Data.ProfileCategories(prof, scanned) or nil
             local catName = function(cat)
-                return (cat ~= 0 and type(prof.cn) == "table" and prof.cn[cat]) or L["Autres"]
+                if cat == 0 then return L["Autres"] end
+                return Data.LocalCategoryName(cat, type(prof.cn) == "table" and prof.cn[cat] or nil) or L["Autres"]
             end
             if #gatherRids > 0 then
                 -- ressources de récolte : un sous-titre par groupe, avant les recettes éventuelles (fonte)
@@ -716,7 +748,7 @@ function Data.MemberRecipes(name, query, profFilter)
                 local nRec = 0
                 for _, r in ipairs(rows) do if r.kind == "recipe" then nRec = nRec + 1 end end
                 local detail = (k == Data.LOCK) and Data.SkillText(prof) or (L["%d / %d · %d recettes"]):format(prof.s or 0, prof.m or 0, nRec)
-                out[#out + 1] = { kind = "header", prof = k, text = ("%s  |cff9d9d9d%s|r"):format(prof.n or "?", detail) }
+                out[#out + 1] = { kind = "header", prof = k, text = ("%s  |cff9d9d9d%s|r"):format(Data.ProfName(k), detail) }
                 for _, r in ipairs(rows) do out[#out + 1] = r end
             end
         end

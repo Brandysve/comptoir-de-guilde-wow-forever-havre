@@ -1,5 +1,10 @@
 # Historique des versions
 
+## 0.1.15 (bêta)
+- Correction : certains noms de recettes (enchantements surtout) s'affichaient en anglais quand ils avaient été reçus
+  d'un membre jouant en anglais. Les noms de recettes, de métiers et de catégories viennent désormais de votre propre
+  jeu, dans votre langue ; le nom reçu d'un autre membre ne sert qu'en dernier recours.
+
 ## 0.1.14 (bêta)
 - Herboristerie complète : toutes les herbes récoltables par un herboriste, quelle qu'en soit la source.
   Ajout des récoltes secondaires de Forever (Frilled Lichen dès 15, Rosecap dès 150, Stranglevine dès 230),

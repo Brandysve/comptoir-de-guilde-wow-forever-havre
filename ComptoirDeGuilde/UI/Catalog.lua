@@ -139,7 +139,7 @@ ns.UI.Register("catalog", function(page)
             row.name:SetTextColor(1, 1, 1)
             local parts = {}
             for k, prof in pairs(p.p) do
-                parts[#parts + 1] = ("%s %d"):format(prof.n or "?", prof.s or 0)
+                parts[#parts + 1] = ("%s %d"):format(Data.ProfName(k), prof.s or 0)
             end
             table.sort(parts)
             row.sub:SetText(table.concat(parts, " · "))
