@@ -1,5 +1,10 @@
 # Historique des versions
 
+## 0.1.14 (bêta)
+- Herboristerie complète : toutes les herbes récoltables par un herboriste, quelle qu'en soit la source.
+  Ajout des récoltes secondaires de Forever (Frilled Lichen dès 15, Rosecap dès 150, Stranglevine dès 230),
+  de la Vignesang de Zul'Gurub (300) et des quatre graines d'herbes de Forever (nouveau groupe « Graines »).
+
 ## 0.1.13 (bêta)
 - Herboristerie : ajout des herbes bonus (Chardon-agile, Sauvageonne) et des nouveautés de WoW Forever au Mont Hyjal
   (Hantefeuille, Sauge démoniaque, Lotus mortifère), commandables aux herboristes de compétence 300.

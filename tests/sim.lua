@@ -353,11 +353,20 @@ for _, it in ipairs(hl) do if it.rid == D.GatherRid(2452) then hasSwift = true e
 check(hasSwift, "le Chardon-agile (bonus, 50) est proposé")
 local hereG = D.GroupByCategory(hl, 182, nil, nil)
 check(hereG[2].rid == D.GatherRid(2447) and hereG[3].rid == D.GatherRid(765), "herbes dans l'ordre de la table (compétence croissante)")
+local hc2 = D.CategoryList(182)
+check(#hc2 == 2 and hc2[1].name == "Herbes" and hc2[2].name == "Graines", "groupes « Herbes » puis « Graines »")
+local lichen, rosecap = false, false
+for _, it in ipairs(hl) do
+    if it.rid == D.GatherRid(249399) then lichen = true end
+    if it.rid == D.GatherRid(249424) then rosecap = true end
+end
+check(lichen and rosecap, "récoltes secondaires de Forever proposées (Frilled Lichen, Rosecap à 150)")
+check(D.GatherInfo(D.GatherRid(249274)).req == 230 and D.GatherInfo(D.GatherRid(19726)).req == 300, "Stranglevine (230) et Vignesang (300) présents")
 check(D.GatherInfo(D.GatherRid(248823)).req == 300 and D.GatherInfo(D.GatherRid(248822)) ~= nil, "nouveautés de Forever présentes (Hantefeuille, Lotus mortifère)")
 check(D.Recipe(mageroyal).o == 785 and #D.Reagents(mageroyal) == 0, "la ressource se commande comme un objet, sans composants")
 check(D.RecipeName(mageroyal) == "Mage royal", "nom de la ressource")
 local hc = D.CategoryList(182)
-check(#hc == 1 and hc[1].name == "Herbes", "groupe « Herbes » dans le Catalogue")
+check(hc[1].name == "Herbes", "groupe « Herbes » en premier dans le Catalogue")
 local hm = D.MemberRecipes("Hélène Verte", "", 182)
 check(hm[2] and hm[2].kind == "sub" and hm[2].text == "Herbes", "vue Artisans : sous-titre « Herbes »")
 local dG = bob.ns.Orders.NewDraft(mageroyal, "Hélène Verte", 20, 5000, "", {})

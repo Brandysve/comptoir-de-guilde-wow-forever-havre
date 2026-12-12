@@ -53,23 +53,36 @@ Data.GATHER_GROUPS = {
     stone   = { id = -13, name = "Pierres" },
     leather = { id = -14, name = "Cuirs" },
     hide    = { id = -15, name = "Peaux" },
+    seed    = { id = -16, name = "Graines" },
 }
 Data.GATHER = {
     [182] = { -- Herboristerie
-        { 2447, 1, "herb" }, { 765, 1, "herb" }, { 2449, 15, "herb" }, { 785, 50, "herb" },
+        { 2447, 1, "herb" }, { 765, 1, "herb" }, { 2449, 15, "herb" },
+        { 249399, 15, "herb" }, -- Frilled Lichen (Forever, récolte rare sur les herbes de 15 à 125)
+        { 785, 50, "herb" },
         { 2452, 50, "herb" },   -- Chardon-agile (bonus du Mage royal et de l'Églantine)
         { 2450, 70, "herb" },
         { 3820, 85, "herb" }, { 2453, 100, "herb" }, { 3355, 115, "herb" }, { 3369, 120, "herb" }, { 3356, 125, "herb" },
-        { 3357, 150, "herb" }, { 3818, 160, "herb" }, { 3821, 170, "herb" }, { 3358, 185, "herb" }, { 3819, 195, "herb" },
+        { 3357, 150, "herb" },
+        { 249424, 150, "herb" }, -- Rosecap (Forever, récolte rare sur les herbes de 150 à 210)
+        { 3818, 160, "herb" }, { 3821, 170, "herb" }, { 3358, 185, "herb" }, { 3819, 195, "herb" },
         { 4625, 205, "herb" }, { 8831, 210, "herb" },
         { 8153, 210, "herb" },  -- Sauvageonne (bonus du Lotus pourpre)
-        { 8836, 220, "herb" }, { 8838, 230, "herb" }, { 8839, 235, "herb" },
+        { 8836, 220, "herb" }, { 8838, 230, "herb" },
+        { 249274, 230, "herb" }, -- Stranglevine (Forever, récolte rare sur les herbes de 230 à 300)
+        { 8839, 235, "herb" },
         { 8845, 245, "herb" }, { 8846, 250, "herb" }, { 13464, 260, "herb" }, { 13463, 270, "herb" }, { 13465, 280, "herb" },
         { 13466, 285, "herb" }, { 13467, 290, "herb" }, { 13468, 300, "herb" },
+        { 19726, 300, "herb" },  -- Vignesang (Bloodvine), Zul'Gurub
         -- Nouveautés de WoW Forever (Mont Hyjal)
         { 248823, 300, "herb" }, -- Hantefeuille (Marefoil)
         { 248821, 300, "herb" }, -- Sauge démoniaque (Demonsage)
         { 248822, 300, "herb" }, -- Lotus mortifère (Death Lotus), butin bonus avec l'enchantement de gants Lotus Claw
+        -- Graines d'herbes de Forever (petite chance en récoltant n'importe quelle herbe, pour le campement)
+        { 268415, 1, "seed" }, -- Commonplace Herb Seeds
+        { 268416, 1, "seed" }, -- Uncommon Herb Seeds
+        { 268417, 1, "seed" }, -- Unusual Herb Seeds
+        { 268418, 1, "seed" }, -- Scarce Herb Seeds
     },
     [186] = { -- Minage : minerais et pierres
         { 2770, 1, "ore" }, { 2771, 65, "ore" }, { 2775, 75, "ore" }, { 2772, 125, "ore" }, { 2776, 155, "ore" },
