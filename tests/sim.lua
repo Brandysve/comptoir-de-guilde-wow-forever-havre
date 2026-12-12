@@ -347,6 +347,13 @@ local D = bob.ns.Data
 local mageroyal = D.GatherRid(785)
 check(D.Index().byRecipe[mageroyal] ~= nil and D.Index().byRecipe[mageroyal].crafters[1].name == "Hélène Verte", "le Mage royal (compétence 50) est commandable chez l'herboriste")
 check(D.Index().byRecipe[D.GatherRid(3358)] == nil, "une herbe hors de portée (185) n'est pas proposée à une herboriste 150")
+local hl = D.SearchRecipes("", 182)
+local hasSwift = false
+for _, it in ipairs(hl) do if it.rid == D.GatherRid(2452) then hasSwift = true end end
+check(hasSwift, "le Chardon-agile (bonus, 50) est proposé")
+local hereG = D.GroupByCategory(hl, 182, nil, nil)
+check(hereG[2].rid == D.GatherRid(2447) and hereG[3].rid == D.GatherRid(765), "herbes dans l'ordre de la table (compétence croissante)")
+check(D.GatherInfo(D.GatherRid(248823)).req == 300 and D.GatherInfo(D.GatherRid(248822)) ~= nil, "nouveautés de Forever présentes (Hantefeuille, Lotus mortifère)")
 check(D.Recipe(mageroyal).o == 785 and #D.Reagents(mageroyal) == 0, "la ressource se commande comme un objet, sans composants")
 check(D.RecipeName(mageroyal) == "Mage royal", "nom de la ressource")
 local hc = D.CategoryList(182)

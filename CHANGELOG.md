@@ -1,5 +1,10 @@
 # Historique des versions
 
+## 0.1.13 (bêta)
+- Herboristerie : ajout des herbes bonus (Chardon-agile, Sauvageonne) et des nouveautés de WoW Forever au Mont Hyjal
+  (Hantefeuille, Sauge démoniaque, Lotus mortifère), commandables aux herboristes de compétence 300.
+- Les herbes s'affichent dans l'ordre de la compétence requise, comme la liste de référence.
+
 ## 0.1.12 (bêta)
 - **Commandes aux récolteurs** : Herboristerie, Minage et Dépeçage apparaissent dans le Catalogue avec les ressources
   que chaque récolteur peut fournir selon sa compétence (Herbes, Minerais, Pierres, Cuirs, Peaux). On choisit la

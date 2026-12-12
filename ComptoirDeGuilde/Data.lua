@@ -56,12 +56,20 @@ Data.GATHER_GROUPS = {
 }
 Data.GATHER = {
     [182] = { -- Herboristerie
-        { 2447, 1, "herb" }, { 765, 1, "herb" }, { 2449, 15, "herb" }, { 785, 50, "herb" }, { 2450, 70, "herb" },
+        { 2447, 1, "herb" }, { 765, 1, "herb" }, { 2449, 15, "herb" }, { 785, 50, "herb" },
+        { 2452, 50, "herb" },   -- Chardon-agile (bonus du Mage royal et de l'Églantine)
+        { 2450, 70, "herb" },
         { 3820, 85, "herb" }, { 2453, 100, "herb" }, { 3355, 115, "herb" }, { 3369, 120, "herb" }, { 3356, 125, "herb" },
         { 3357, 150, "herb" }, { 3818, 160, "herb" }, { 3821, 170, "herb" }, { 3358, 185, "herb" }, { 3819, 195, "herb" },
-        { 4625, 205, "herb" }, { 8831, 210, "herb" }, { 8836, 220, "herb" }, { 8838, 230, "herb" }, { 8839, 235, "herb" },
+        { 4625, 205, "herb" }, { 8831, 210, "herb" },
+        { 8153, 210, "herb" },  -- Sauvageonne (bonus du Lotus pourpre)
+        { 8836, 220, "herb" }, { 8838, 230, "herb" }, { 8839, 235, "herb" },
         { 8845, 245, "herb" }, { 8846, 250, "herb" }, { 13464, 260, "herb" }, { 13463, 270, "herb" }, { 13465, 280, "herb" },
         { 13466, 285, "herb" }, { 13467, 290, "herb" }, { 13468, 300, "herb" },
+        -- Nouveautés de WoW Forever (Mont Hyjal)
+        { 248823, 300, "herb" }, -- Hantefeuille (Marefoil)
+        { 248821, 300, "herb" }, -- Sauge démoniaque (Demonsage)
+        { 248822, 300, "herb" }, -- Lotus mortifère (Death Lotus), butin bonus avec l'enchantement de gants Lotus Claw
     },
     [186] = { -- Minage : minerais et pierres
         { 2770, 1, "ore" }, { 2771, 65, "ore" }, { 2775, 75, "ore" }, { 2772, 125, "ore" }, { 2776, 155, "ore" },
@@ -76,7 +84,7 @@ Data.GATHER = {
 }
 local gatherInfo = {}   -- [objet] = { prof, compétence, groupe }
 for k, list in pairs(Data.GATHER) do
-    for _, g in ipairs(list) do gatherInfo[g[1]] = { prof = k, req = g[2], group = g[3] } end
+    for i, g in ipairs(list) do gatherInfo[g[1]] = { prof = k, req = g[2], group = g[3], idx = i } end
 end
 
 function Data.IsGather(rid) return rid <= -Data.GATHER_BASE end
@@ -469,7 +477,7 @@ function Data.AddGatherCategories(idx, k, rids)
             end
             if not c.of[rid] then
                 c.of[rid] = gr.id
-                c.pos[rid] = (info.req or 0) - 100000
+                c.pos[rid] = info.idx - 100000   -- avant les recettes, dans l'ordre de la table (compétence croissante)
             end
         end
     end
