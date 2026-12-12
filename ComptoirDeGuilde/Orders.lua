@@ -71,7 +71,7 @@ function Orders.Body(o, part, parts)
     local lines = {
         (L["Commande passée avec l'addon Le Comptoir de Guilde (référence %s)."]):format(o.id),
         "",
-        (L["Recette : %s"]):format(ns.Data.RecipeName(o.r) or o.r),
+        ((ns.Data.IsGather(o.r) and L["Ressource : %s"]) or L["Recette : %s"]):format(ns.Data.RecipeName(o.r) or o.r),
         (L["Quantité : %d"]):format(o.q or 1),
     }
     if (o.m or 0) > 0 then

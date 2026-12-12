@@ -40,6 +40,64 @@ Data.PICK_LOCK_SPELL = 1804
 
 function Data.IsLock(rid) return rid == Data.LOCK_RID end
 
+---------------------------------------------------------------------------
+-- Récolte : Herboristerie, Minage, Dépeçage n'ont pas de recettes. Chaque ressource
+-- récoltable devient une « recette » de commande d'identifiant -(1000000 + objet) :
+-- le client choisit la ressource et la quantité, le récolteur l'envoie par courrier.
+-- Table classique (vanilla) : { objet, compétence requise }, rangée par groupe.
+---------------------------------------------------------------------------
+Data.GATHER_BASE = 1000000
+Data.GATHER_GROUPS = {
+    herb    = { id = -11, name = "Herbes" },
+    ore     = { id = -12, name = "Minerais" },
+    stone   = { id = -13, name = "Pierres" },
+    leather = { id = -14, name = "Cuirs" },
+    hide    = { id = -15, name = "Peaux" },
+}
+Data.GATHER = {
+    [182] = { -- Herboristerie
+        { 2447, 1, "herb" }, { 765, 1, "herb" }, { 2449, 15, "herb" }, { 785, 50, "herb" }, { 2450, 70, "herb" },
+        { 3820, 85, "herb" }, { 2453, 100, "herb" }, { 3355, 115, "herb" }, { 3369, 120, "herb" }, { 3356, 125, "herb" },
+        { 3357, 150, "herb" }, { 3818, 160, "herb" }, { 3821, 170, "herb" }, { 3358, 185, "herb" }, { 3819, 195, "herb" },
+        { 4625, 205, "herb" }, { 8831, 210, "herb" }, { 8836, 220, "herb" }, { 8838, 230, "herb" }, { 8839, 235, "herb" },
+        { 8845, 245, "herb" }, { 8846, 250, "herb" }, { 13464, 260, "herb" }, { 13463, 270, "herb" }, { 13465, 280, "herb" },
+        { 13466, 285, "herb" }, { 13467, 290, "herb" }, { 13468, 300, "herb" },
+    },
+    [186] = { -- Minage : minerais et pierres
+        { 2770, 1, "ore" }, { 2771, 65, "ore" }, { 2775, 75, "ore" }, { 2772, 125, "ore" }, { 2776, 155, "ore" },
+        { 3858, 175, "ore" }, { 7911, 230, "ore" }, { 10620, 245, "ore" },
+        { 2835, 1, "stone" }, { 2836, 65, "stone" }, { 2838, 125, "stone" }, { 7912, 175, "stone" }, { 12365, 245, "stone" },
+    },
+    [393] = { -- Dépeçage : cuirs et peaux, selon le niveau des créatures
+        { 2934, 1, "leather" }, { 2318, 1, "leather" }, { 2319, 100, "leather" }, { 4234, 150, "leather" },
+        { 4304, 200, "leather" }, { 8170, 250, "leather" },
+        { 783, 1, "hide" }, { 4232, 100, "hide" }, { 4235, 150, "hide" }, { 8169, 200, "hide" }, { 8171, 250, "hide" },
+    },
+}
+local gatherInfo = {}   -- [objet] = { prof, compétence, groupe }
+for k, list in pairs(Data.GATHER) do
+    for _, g in ipairs(list) do gatherInfo[g[1]] = { prof = k, req = g[2], group = g[3] } end
+end
+
+function Data.IsGather(rid) return rid <= -Data.GATHER_BASE end
+function Data.GatherRid(itemID) return -(Data.GATHER_BASE + itemID) end
+function Data.GatherItem(rid) return -rid - Data.GATHER_BASE end
+function Data.GatherInfo(rid) return gatherInfo[Data.GatherItem(rid)] end
+
+-- Ressources qu'un récolteur de ce niveau peut fournir
+function Data.GatherRids(k, skill)
+    local out = {}
+    for _, g in ipairs(Data.GATHER[k] or {}) do
+        if (skill or 0) >= g[2] then out[#out + 1] = Data.GatherRid(g[1]) end
+    end
+    return out
+end
+
+function Data.GroupName(group)
+    local gr = Data.GATHER_GROUPS[group]
+    return gr and L[gr.name] or L["Autres"]
+end
+
 -- Icône d'un métier : celle que le jeu a fournie à l'artisan lors de son scan (la plus sûre),
 -- sinon le tableau ci-dessus, sinon le point d'interrogation.
 function Data.ProfIcon(k)
@@ -236,6 +294,12 @@ function Data.FromSchematic(rid, profKey)
 end
 
 function Data.Recipe(rid)
+    if Data.IsGather(rid) then
+        local info = Data.GatherInfo(rid)
+        if not info then return nil end
+        -- « recette » de récolte : produit l'objet lui-même, sans composants
+        return { o = Data.GatherItem(rid), q = 1, g = "", k = info.prof, gather = info.req }
+    end
     if rid < 0 then return nil end
     local r = ns.db.recipes[rid]
     if r then return r end
@@ -319,6 +383,11 @@ function Data.Index()
                 local rids = ns.UnpackIDs(prof.r)
                 if k == Data.LOCK then rids = { Data.LOCK_RID } end
                 Data.MergeCategories(index, k, prof, rids)
+                if Data.GATHER[k] then
+                    local gr = Data.GatherRids(k, prof.s)
+                    Data.AddGatherCategories(index, k, gr)
+                    for _, rid in ipairs(gr) do rids[#rids + 1] = rid end
+                end
                 for _, rid in ipairs(rids) do
                     local e = index.byRecipe[rid]
                     if not e then
@@ -378,6 +447,33 @@ function Data.MergeCategories(idx, k, prof, rids)
             if not c.names[id] then c.names[id] = name end
         end
     end
+end
+
+-- Groupes de récolte (Herbes, Minerais, Pierres, Cuirs, Peaux), placés avant les catégories du jeu
+function Data.AddGatherCategories(idx, k, rids)
+    if #rids == 0 then return end
+    local c = idx.cats[k]
+    if not c then
+        c = { order = {}, known = {}, names = {}, of = {}, pos = {}, n = 0 }
+        idx.cats[k] = c
+    end
+    local front = {}
+    for _, rid in ipairs(rids) do
+        local info = Data.GatherInfo(rid)
+        local gr = info and Data.GATHER_GROUPS[info.group]
+        if gr then
+            if not c.known[gr.id] then
+                c.known[gr.id] = true
+                c.names[gr.id] = L[gr.name]
+                front[#front + 1] = gr.id
+            end
+            if not c.of[rid] then
+                c.of[rid] = gr.id
+                c.pos[rid] = (info.req or 0) - 100000
+            end
+        end
+    end
+    for i = #front, 1, -1 do table.insert(c.order, 1, front[i]) end
 end
 
 function Data.CategoryName(k, cat)
@@ -544,13 +640,36 @@ function Data.MemberRecipes(name, query, profFilter)
             local prof = p.p[k]
             local rows = {}
             local rids = (k == Data.LOCK) and { Data.LOCK_RID } or ns.UnpackIDs(prof.r)
+            local scanned = rids
+            local gatherRids = Data.GATHER[k] and Data.GatherRids(k, prof.s) or {}
+            if #gatherRids > 0 then
+                rids = {}
+                for _, rid in ipairs(gatherRids) do rids[#rids + 1] = rid end
+                for _, rid in ipairs(scanned) do rids[#rids + 1] = rid end
+            end
             for _, rid in ipairs(rids) do
                 local nm = Data.RecipeName(rid)
                 if query == "" or Matches(query, nm) or Matches(query, prof.n) then
                     rows[#rows + 1] = { kind = "recipe", rid = rid, prof = k, name = nm, crafter = name }
                 end
             end
-            local of = (k ~= Data.LOCK) and Data.ProfileCategories(prof, rids) or nil
+            local of = (k ~= Data.LOCK) and Data.ProfileCategories(prof, scanned) or nil
+            local catName = function(cat)
+                return (cat ~= 0 and type(prof.cn) == "table" and prof.cn[cat]) or L["Autres"]
+            end
+            if #gatherRids > 0 then
+                -- ressources de récolte : un sous-titre par groupe, avant les recettes éventuelles (fonte)
+                of = of or {}
+                local names = {}
+                for _, rid in ipairs(gatherRids) do
+                    local info = Data.GatherInfo(rid)
+                    local gr = Data.GATHER_GROUPS[info.group]
+                    of[rid] = gr.id
+                    names[gr.id] = L[gr.name]
+                end
+                local base = catName
+                catName = function(cat) return names[cat] or base(cat) end
+            end
             if of then
                 -- ordre du jeu, avec un sous-titre par catégorie
                 local pos = {}
@@ -560,8 +679,7 @@ function Data.MemberRecipes(name, query, profFilter)
                 for _, r in ipairs(rows) do
                     local cat = of[r.rid] or 0
                     if cat ~= lastCat then
-                        local nm = (cat ~= 0 and type(prof.cn) == "table" and prof.cn[cat]) or L["Autres"]
-                        grouped[#grouped + 1] = { kind = "sub", text = nm }
+                        grouped[#grouped + 1] = { kind = "sub", text = catName(cat) }
                         lastCat = cat
                     end
                     grouped[#grouped + 1] = r

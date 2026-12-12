@@ -156,11 +156,26 @@ end
 
 -- Retire du profil les métiers que le personnage a abandonnés
 function Scanner.Prune()
-    local prof = ns.G and ns.G.profiles[ns.me]
-    if not prof then return end
+    if not ns.G then return end
     local mine = Scanner.MyProfessions()
     if not next(mine) then return end
+    local prof = ns.G.profiles[ns.me]
     local changed = false
+    -- Métiers de récolte : pas de fenêtre à ouvrir, ils sont publiés d'après la liste des métiers du jeu
+    for k, inf in pairs(mine) do
+        if ns.Data.GATHER[k] then
+            if not prof then
+                prof = { v = 0, c = ns.myClass, p = {} }
+                ns.G.profiles[ns.me] = prof
+            end
+            if not prof.p[k] then
+                prof.p[k] = { n = inf.name, s = inf.skill, m = inf.max, r = "", i = inf.icon }
+                changed = true
+                ns.Info((L["%s publié : récolte visible par la guilde."]):format(inf.name or "?"))
+            end
+        end
+    end
+    if not prof then return end
     for k in pairs(prof.p) do
         if not mine[k] and not ns.Data.CLASS_SKILLS[k] then prof.p[k] = nil changed = true end
     end
@@ -176,6 +191,7 @@ function Scanner.Prune()
         prof.v = ns.Now()
         ns.Data.Invalidate()
         ns.Changed("DATA_CHANGED")
+        Publish()
     end
 end
 

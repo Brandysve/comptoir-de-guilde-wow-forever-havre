@@ -60,7 +60,11 @@ local function Refresh()
         end
     end
     if #reag == 0 then
-        f.hint:SetText(Data.Recipe(rid) and L["Cette recette ne demande aucun composant."] or L["Détails de la recette en cours de récupération…"])
+        if Data.IsGather(rid) then
+            f.hint:SetText(L["Récolte : le récolteur vous enverra les objets par courrier."])
+        else
+            f.hint:SetText(Data.Recipe(rid) and L["Cette recette ne demande aucun composant."] or L["Détails de la recette en cours de récupération…"])
+        end
     else
         f.hint:SetText(L["Décochez ce que l'artisan fournit lui-même."])
     end
@@ -217,8 +221,10 @@ end
 
 function C.Open(rid, crafter)
     if not f then Build() end
-    state = { rid = rid, crafter = crafter, qty = 1, checks = {} }
-    f.qty:SetValue(1, true)
+    -- récolte : on commande plutôt par pile (20 par défaut)
+    local qty = Data.IsGather(rid) and 20 or 1
+    state = { rid = rid, crafter = crafter, qty = qty, checks = {} }
+    f.qty:SetValue(qty, true)
     f.money:SetCopper(0)
     f.note:SetText("")
     f:ClearAllPoints()

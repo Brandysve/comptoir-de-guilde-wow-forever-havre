@@ -1,5 +1,13 @@
 # Historique des versions
 
+## 0.1.12 (bêta)
+- **Commandes aux récolteurs** : Herboristerie, Minage et Dépeçage apparaissent dans le Catalogue avec les ressources
+  que chaque récolteur peut fournir selon sa compétence (Herbes, Minerais, Pierres, Cuirs, Peaux). On choisit la
+  ressource, le récolteur, la quantité (20 par défaut) et un paiement éventuel ; le récolteur livre par courrier, avec
+  le même suivi que les commandes de métier.
+- Les récolteurs sont publiés automatiquement à la connexion, sans fenêtre de métier à ouvrir.
+- Mes métiers : nombre de ressources récoltables à votre niveau.
+
 ## 0.1.11 (bêta)
 - **Catégories des métiers** dans le Catalogue, comme dans la fenêtre du jeu (Campement, Composants, Pierres d'âme,
   Casques en mailles…). En filtrant un métier, les recettes sont rangées par catégorie, dans l'ordre du jeu, avec des

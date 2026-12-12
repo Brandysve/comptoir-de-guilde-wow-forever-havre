@@ -16,6 +16,7 @@ vérifie et envoie. L'artisan suit ses commandes dans une liste claire et prépa
 - **Boîte aux lettres** : panneau qui remplit le courrier, scinde les piles pour la quantité exacte et répartit sur
   plusieurs courriers au-delà de 12 pièces jointes.
 - **Suivi** : Envoyée → Acceptée → Livrée → Terminée, côté client et côté artisan.
+- **Récolte** : commandes d'herbes, de minerais, de pierres, de cuirs et de peaux aux récolteurs, selon leur compétence.
 - **Voleurs** : qui peut crocheter les coffres (avec sa compétence) et Poisons commandables comme un métier.
 - **Synchronisation entre membres** par messages d'addon : chacun garde une copie de la guilde et la repartage,
   ce qui rend visibles les recettes des membres hors ligne.

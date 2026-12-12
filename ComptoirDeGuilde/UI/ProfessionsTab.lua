@@ -101,6 +101,9 @@ ns.UI.Register("profs", function(page)
                     c.state:SetText(pub and (L["|cff%sVisible par la guilde|r pour l'ouverture des coffres%s."]):format(W.GREEN,
                         inf.lock.estimated and L[" (compétence estimée d'après votre niveau)"] or "")
                         or L["Sera publié à la prochaine synchronisation."])
+                elseif pub and Data.GATHER[k] then
+                    local n = #Data.GatherRids(k, inf.skill)
+                    c.state:SetText((L["|cff%sVisible par la guilde|r : %d ressources que vous pouvez récolter à votre niveau."]):format(W.GREEN, n))
                 elseif pub then
                     local n = #ns.UnpackIDs(pub.r)
                     c.state:SetText((L["|cff%s%d recettes publiées|r · mises à jour %s. Rouvrez le métier après avoir appris une recette."]):format(W.GREEN, n, ns.Ago(scans[k] or prof.v)))

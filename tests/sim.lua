@@ -40,7 +40,7 @@ local function deliver(from, prefix, text, channel)
     end
 end
 
-local ITEMS = { [2589] = "Étoffe de lin", [2996] = "Rouleau d'étoffe de lin", [2568] = "Robe de lin brune", [2320] = "Fil grossier" }
+local ITEMS = { [785] = "Mage royal", [2447] = "Pacifique", [2589] = "Étoffe de lin", [2996] = "Rouleau d'étoffe de lin", [2568] = "Robe de lin brune", [2320] = "Fil grossier" }
 
 ---------------------------------------------------------------------------
 -- Création d'un client
@@ -93,8 +93,8 @@ local function newClient(short, opts)
     env.GetLocale = function() return opts.locale or "frFR" end
     env.UnitClass = function() return "Mage", opts.class or "MAGE" end
     env.Ambiguate = function(n) return (n:gsub("%-.*$", "")) end
-    env.GetNumGuildMembers = function() return 6 end
-    local roster = { "Alice Durand", "Bob Martin", "Carole Petit", "Unit Test", "Rémi Lame", "Vic Ombre" }
+    env.GetNumGuildMembers = function() return 7 end
+    local roster = { "Alice Durand", "Bob Martin", "Carole Petit", "Unit Test", "Rémi Lame", "Vic Ombre", "Hélène Verte" }
     env.GetGuildRosterInfo = function(i)
         local first = roster[i]:match("^%S+")
         return roster[i], "", 0, 60, "Mage", "", "", "", true, 0, "MAGE", 0, 0, false, false, 0, "G-" .. first
@@ -147,7 +147,7 @@ local function newClient(short, opts)
             return { name = r.name, outputItemID = r.out, quantityMin = 1, reagentSlotSchematics = slots }
         end,
     }
-    env.GetProfessions = function() if opts.recipes then return 1 end return nil end
+    env.GetProfessions = function() if opts.recipes or opts.gather then return 1 end return nil end
     env.UnitLevel = function() return opts.level or 60 end
     if opts.lockSkill then
         env.GetNumSkillLines = function() return 2 end
@@ -157,7 +157,10 @@ local function newClient(short, opts)
         end
     end
     env.IsPlayerSpell = function(id) return opts.class == "ROGUE" and id == 1804 end
-    env.GetProfessionInfo = function() return "Couture", 136249, 150, 300, 0, 0, 197 end
+    env.GetProfessionInfo = function()
+        if opts.gather then return opts.gather.name, 136246, opts.gather.skill, 300, 0, 0, opts.gather.line end
+        return "Couture", 136249, 150, 300, 0, 0, 197
+    end
 
     env.AtelierDeGuildeDB = opts.db
     local ns = {}
@@ -238,7 +241,7 @@ alice.login(); bob.login()
 advance(20)
 bob.fire("GUILD_ROSTER_UPDATE")
 advance(2)
-check(bob.ns.Data.rosterCount == 6 and bob.ns.me == "Bob Martin", "nom complet du joueur trouvé dans la liste de guilde (" .. tostring(bob.ns.me) .. ")")
+check(bob.ns.Data.rosterCount == 7 and bob.ns.me == "Bob Martin", "nom complet du joueur trouvé dans la liste de guilde (" .. tostring(bob.ns.me) .. ")")
 check(bob.ns.Data.InGuild("Alice Durand") and bob.ns.Data.Canon("Alice") == "Alice Durand" and bob.ns.Data.Canon("Alice-Royaume") == "Alice Durand", "prénom seul résolu en nom complet")
 check(bob.ns.MailName("Alice Durand") == "Alice Durand", "le courrier utilise le nom complet")
 
@@ -334,6 +337,31 @@ g = bob.ns.Data.GroupByCategory(bob.ns.Data.SearchRecipes("robe", 197), 197, nil
 check(#g == 2 and g[2].rid == 2385, "la recherche fonctionne à l'intérieur des catégories")
 local mrc = bob.ns.Data.MemberRecipes("Alice Durand", "", 197)
 check(mrc[2] and mrc[2].kind == "sub" and mrc[2].text == "Robes" and mrc[3].rid == 2385, "vue Artisans : sous-titres de catégorie")
+
+-- Récolte : une herboriste (compétence 150) publie sans fenêtre de métier, on lui commande des herbes
+local helene = newClient("Hélène", { gather = { line = 182, name = "Herboristerie", skill = 150 }, bags = { [785] = 40 } })
+helene.login()
+advance(60)
+check(helene.ns.G.profiles["Hélène Verte"] and helene.ns.G.profiles["Hélène Verte"].p[182] ~= nil, "l'herboriste est publiée sans ouvrir de fenêtre")
+local D = bob.ns.Data
+local mageroyal = D.GatherRid(785)
+check(D.Index().byRecipe[mageroyal] ~= nil and D.Index().byRecipe[mageroyal].crafters[1].name == "Hélène Verte", "le Mage royal (compétence 50) est commandable chez l'herboriste")
+check(D.Index().byRecipe[D.GatherRid(3358)] == nil, "une herbe hors de portée (185) n'est pas proposée à une herboriste 150")
+check(D.Recipe(mageroyal).o == 785 and #D.Reagents(mageroyal) == 0, "la ressource se commande comme un objet, sans composants")
+check(D.RecipeName(mageroyal) == "Mage royal", "nom de la ressource")
+local hc = D.CategoryList(182)
+check(#hc == 1 and hc[1].name == "Herbes", "groupe « Herbes » dans le Catalogue")
+local hm = D.MemberRecipes("Hélène Verte", "", 182)
+check(hm[2] and hm[2].kind == "sub" and hm[2].text == "Herbes", "vue Artisans : sous-titre « Herbes »")
+local dG = bob.ns.Orders.NewDraft(mageroyal, "Hélène Verte", 20, 5000, "", {})
+check(bob.ns.Orders.Body(dG):find("Ressource : Mage royal") ~= nil, "le courrier parle de ressource")
+local oG = bob.ns.Orders.CreateFromDraft(dG)
+advance(10)
+local hoG = helene.ns.G.orders[oG.id]
+check(hoG ~= nil and hoG.q == 20 and helene.ns.Orders.ItemLabel(hoG) == "Mage royal x20", "l'herboriste reçoit la commande de 20 Mage royal")
+check(helene.ns.Orders.SetStatus(hoG, "accepted"), "l'herboriste accepte la commande de récolte")
+local rG = helene.ns.Data.Recipe(hoG.r)
+check(rG.o == 785 and (hoG.q * rG.q) == 20, "la livraison joindra 20 Mage royal")
 
 -- Crochetage : un voleur avec la compétence chiffrée, un autre sans (estimée d'après le niveau)
 local remi = newClient("Rémi", { class = "ROGUE", lockSkill = 175 })
@@ -526,6 +554,8 @@ local function UISmoke(c)
         cat.cat = 20 cat:Refresh() cat:Repaint()
         cat.prof = nil cat.cat = nil cat.collapsed = {}
     end)
+    try("catalogue, fiche de récolte", function() cat.mode = "items" cat.prof = 182 cat:Refresh() cat.selRid = ns.Data.GatherRid(785) cat:Refresh() cat.prof = nil end)
+    try("panneau de commande, récolte", function() ns.Composer.Open(ns.Data.GatherRid(785), "Hélène Verte") ns.Composer.Refresh() end)
     try("catalogue, fiche crochetage", function() cat.mode = "items" cat.selRid = ns.Data.LOCK_RID cat:Refresh() cat:Repaint() end)
     try("catalogue, voleur en vue Artisans", function() cat.mode = "members" cat.selMember = "Rémi Lame" cat:Refresh() end)
     try("chuchoter à un voleur", function() env.ChatFrame_SendTell = function(n) whispered = n end cat.Act(ns.Data.LOCK_RID, "Rémi Lame") end)

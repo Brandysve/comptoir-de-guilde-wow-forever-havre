@@ -288,10 +288,12 @@ ns.UI.Register("catalog", function(page)
         rv.name:SetTextColor(Data.RecipeColor(rid))
         local r = Data.Recipe(rid)
         local lock = Data.IsLock(rid)
+        local gather = Data.IsGather(rid) and r
         local produced = lock and L["voleurs de la guilde"]
+            or (gather and (L["récolte · compétence %d requise"]):format(gather.gather or 1))
             or ((r and r.o and r.o > 0) and (L["produit %d"]):format(r.q or 1) or L["enchantement ou sort"])
         rv.sub:SetText(("%s · %s"):format(Data.ProfName(e.prof), produced))
-        rv.reagHeader:SetText(lock and L["Comment faire"] or L["Composants"])
+        rv.reagHeader:SetText((lock or gather) and L["Comment faire"] or L["Composants"])
 
         local reag = Data.Reagents(rid)
         for i, row in ipairs(rv.reagRows) do
@@ -308,11 +310,15 @@ ns.UI.Register("catalog", function(page)
             end
         end
         local shown = math.min(#reag, #rv.reagRows)
-        if lock then
-            local tips = {
+        if lock or gather then
+            local tips = lock and {
                 L["Comparez sa compétence à celle que demande votre coffre."],
                 L["Chuchotez-lui pour convenir d'un moment."],
                 L["En échange, placez le coffre dans « Ne sera pas échangé »."],
+            } or {
+                L["Choisissez un récolteur et la quantité voulue."],
+                L["Ajoutez un paiement si vous le souhaitez."],
+                L["Il vous envoie les objets par courrier."],
             }
             for i, t in ipairs(tips) do
                 local row = rv.reagRows[i]
@@ -332,7 +338,7 @@ ns.UI.Register("catalog", function(page)
             shown = 1
         end
         rv.crafterHeader:SetPoint("TOPLEFT", 14, -88 - shown * 20 - 14)
-        rv.crafterHeader:SetText(((lock and L["Voleurs (%d)"]) or L["Artisans (%d)"]):format(#e.crafters))
+        rv.crafterHeader:SetText(((lock and L["Voleurs (%d)"]) or (gather and L["Récolteurs (%d)"]) or L["Artisans (%d)"]):format(#e.crafters))
         rv.crafterArea:SetPoint("TOPLEFT", rv.crafterHeader, "BOTTOMLEFT", -10, -6)
         if light then rv.crafters:Refresh() return true end
         local items = {}
