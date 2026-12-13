@@ -1,6 +1,8 @@
 # Historique des versions
 
 ## Prochaine version
+- Catalogue, vue Artisans : nombre d'artisans et de membres en ligne, discret, en bas de la liste
+  (« 3 artisans sur 12 » quand une recherche ou un filtre de métier est actif).
 - Lien vers la page CurseForge dans le README et dans la fiche de l'addon.
 
 ## 0.1.15 (bêta)
