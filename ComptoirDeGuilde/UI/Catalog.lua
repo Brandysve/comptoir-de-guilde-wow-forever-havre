@@ -44,6 +44,12 @@ ns.UI.Register("catalog", function(page)
 
     W.Logo(right)
     local leftEmpty = W.Empty(left)
+    -- Petit compteur discret en bas de la liste (vue Artisans)
+    local footer = W.Text(left, "GameFontDisableSmall", "", "CENTER")
+    footer:SetPoint("BOTTOMLEFT", 8, 6)
+    footer:SetPoint("BOTTOMRIGHT", -8, 6)
+    footer:SetWordWrap(false)
+    footer:Hide()
     local rightEmpty = W.Empty(right)
     rightEmpty:SetPoint("TOPLEFT", 40, -120)
     rightEmpty:SetPoint("TOPRIGHT", -40, -120)
@@ -512,6 +518,23 @@ ns.UI.Register("catalog", function(page)
         end
         list:SetData(items, true)
         leftEmpty:SetShown(#items == 0)
+        -- Compteur d'artisans : visible seulement dans la vue Artisans, la liste remonte pour lui laisser la place
+        local showFooter = page.mode == "members" and #items > 0
+        footer:SetShown(showFooter)
+        list.box:SetPoint("BOTTOMRIGHT", -16, showFooter and 22 or 4)
+        if showFooter then
+            local online = 0
+            for _, m in ipairs(items) do
+                if m.name ~= ns.me and Data.IsOnline(m.name) then online = online + 1 end
+            end
+            local filtered = ns.Trim(q) ~= "" or page.prof ~= nil
+            local total = filtered and #Data.SearchMembers("", nil) or #items
+            if filtered and total ~= #items then
+                footer:SetText((L["%d artisans sur %d · %d en ligne"]):format(#items, total, online))
+            else
+                footer:SetText((L["%d artisan%s · %d en ligne"]):format(#items, #items > 1 and "s" or "", online))
+            end
+        end
         if #items == 0 then
             if #Data.Index().list == 0 then
                 leftEmpty:SetText(L["Aucun métier publié pour l'instant.\n\nChaque membre doit avoir l'addon et ouvrir une fois la fenêtre de ses métiers. Les recettes arrivent ensuite toutes seules."])

@@ -279,3 +279,5 @@ L["%s publié : récolte visible par la guilde."] = "%s published: gathering vis
 L["|cff%sVisible par la guilde|r : %d ressources que vous pouvez récolter à votre niveau."] = "|cff%sVisible to the guild|r: %d resources you can gather at your level."
 L["Ressource : %s"] = "Resource: %s"
 L["Graines"] = "Seeds"
+L["%d artisans sur %d · %d en ligne"] = "%d of %d crafters · %d online"
+L["%d artisan%s · %d en ligne"] = "%d crafter%s · %d online"
