@@ -6,7 +6,8 @@
 ## Category-frFR: Métiers
 ## Author: Brandon (Le Havre des Cimes)
 ## Version: 0.1.15
-## X-Website: https://github.com/Brandysve/comptoir-de-guilde-wow-forever-havre
+## X-Website: https://www.curseforge.com/wow/addons/le-comptoir-de-guilde
+## X-Source: https://github.com/Brandysve/comptoir-de-guilde-wow-forever-havre
 ## SavedVariables: AtelierDeGuildeDB
 ## IconTexture: Interface\Icons\INV_Crate_01
 ## AddonCompartmentFunc: ComptoirDeGuilde_OnCompartmentClick

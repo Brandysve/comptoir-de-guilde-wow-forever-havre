@@ -1,5 +1,8 @@
 # Historique des versions
 
+## Prochaine version
+- Lien vers la page CurseForge dans le README et dans la fiche de l'addon.
+
 ## 0.1.15 (bêta)
 - Correction : certains noms de recettes (enchantements surtout) s'affichaient en anglais quand ils avaient été reçus
   d'un membre jouant en anglais. Les noms de recettes, de métiers et de catégories viennent désormais de votre propre

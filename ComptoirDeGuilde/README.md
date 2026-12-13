@@ -6,7 +6,9 @@
 
 Guild professions for **WoW Forever**: see who in your guild can craft what, and order from a crafter by mail in a few clicks.
 
-**Install:** copy the `ComptoirDeGuilde` folder into `Interface\AddOns` of your WoW Forever client, then enable it in the AddOns menu.
+**Download:** https://www.curseforge.com/wow/addons/le-comptoir-de-guilde (the CurseForge app installs and updates it for you).
+
+**Manual install:** copy the `ComptoirDeGuilde` folder into `Interface\AddOns` of your WoW Forever client, then enable it in the AddOns menu.
 Everyone in the guild who wants to browse or order needs the addon.
 
 **Getting started**
@@ -33,7 +35,9 @@ To report a problem: `/comptoir journal`, **Select all**, Ctrl+C, and send the t
 
 Métiers de guilde pour **WoW Forever** : voyez qui, dans votre guilde, sait fabriquer quoi, et passez commande à un artisan par courrier en quelques clics.
 
-**Installation :** copiez le dossier `ComptoirDeGuilde` dans `Interface\AddOns` de votre client WoW Forever, puis activez-le dans le menu AddOns.
+**Téléchargement :** https://www.curseforge.com/wow/addons/le-comptoir-de-guilde (l'application CurseForge l'installe et le met à jour pour vous).
+
+**Installation manuelle :** copiez le dossier `ComptoirDeGuilde` dans `Interface\AddOns` de votre client WoW Forever, puis activez-le dans le menu AddOns.
 Chaque membre qui veut consulter ou commander doit installer l'addon.
 
 **Premiers pas**

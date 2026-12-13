@@ -26,7 +26,10 @@ vérifie et envoie. L'artisan suit ses commandes dans une liste claire et prépa
 
 ## Installation
 
-Copier le dossier [`ComptoirDeGuilde`](ComptoirDeGuilde) dans `Interface\AddOns` du client Forever, puis activer l'addon.
+**Le plus simple : [Le Comptoir de Guilde sur CurseForge](https://www.curseforge.com/wow/addons/le-comptoir-de-guilde)**, que l'application CurseForge installe et met à jour
+toute seule.
+
+À la main : copier le dossier [`ComptoirDeGuilde`](ComptoirDeGuilde) dans `Interface\AddOns` du client Forever, puis activer l'addon.
 Mode d'emploi et commandes : [`ComptoirDeGuilde/README.md`](ComptoirDeGuilde/README.md).
 
 ## Spécificités de WoW Forever
