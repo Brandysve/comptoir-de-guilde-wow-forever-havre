@@ -247,6 +247,7 @@ ns.UI.Register("catalog", function(page)
         r.have = W.Text(r, "GameFontHighlightSmall", "", "RIGHT")
         r.have:SetPoint("RIGHT")
         r:SetScript("OnEnter", function(self)
+            if not self.itemID then return end   -- ligne de texte (conseil, « Aucun composant ») : pas d'infobulle
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetItemByID(self.itemID)
             GameTooltip:Show()
@@ -500,7 +501,14 @@ ns.UI.Register("catalog", function(page)
         list.box:SetPoint("TOPLEFT", 4, hasCats and -32 or -4)
         if page.mode == "items" then
             items = Data.SearchRecipes(q, page.prof)
-            if #items == 1 then page.selRid = items[1].rid end
+            -- La fiche affichée doit appartenir aux résultats : sinon elle restait figée
+            -- (ex. Crochetage, seul résultat de son filtre, restait affiché sur les autres métiers)
+            if #items == 1 then page.selRid = items[1].rid
+            elseif page.selRid then
+                local found = false
+                for _, it in ipairs(items) do if it.rid == page.selRid then found = true break end end
+                if not found then page.selRid = nil end
+            end
             if hasCats then
                 if page.cat ~= nil then
                     local exists = false
@@ -514,7 +522,12 @@ ns.UI.Register("catalog", function(page)
             end
         else
             items = Data.SearchMembers(q, page.prof)
-            if #items == 1 then page.selMember = items[1].name end
+            if #items == 1 then page.selMember = items[1].name
+            elseif page.selMember then
+                local found = false
+                for _, it in ipairs(items) do if it.name == page.selMember then found = true break end end
+                if not found then page.selMember = nil end
+            end
         end
         list:SetData(items, true)
         leftEmpty:SetShown(#items == 0)

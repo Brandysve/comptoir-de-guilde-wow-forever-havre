@@ -173,6 +173,7 @@ local function Build()
         r.check:SetScript("OnClick", toggle)
         r:SetScript("OnClick", toggle)
         r:SetScript("OnEnter", function(self)
+            if not self.itemID then return end   -- ligne de texte (conseil, « Aucun composant ») : pas d'infobulle
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetItemByID(self.itemID)
             GameTooltip:Show()

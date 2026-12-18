@@ -1,5 +1,11 @@
 # Historique des versions
 
+## 0.1.17
+- Correction : la fiche affichée à droite du catalogue reste figée quand elle ne fait plus partie des résultats
+  (ex. Crochetage restait affiché après avoir changé de filtre de métier). Même correction pour la vue Artisans.
+- Correction : survoler une ligne de texte (conseil, « Aucun composant ») dans une fiche ou le composeur ne provoque
+  plus d'erreur d'infobulle.
+
 ## 0.1.16
 - Catalogue, vue Artisans : nombre d'artisans et de membres en ligne, discret, en bas de la liste
   (« 3 artisans sur 12 » quand une recherche ou un filtre de métier est actif).
