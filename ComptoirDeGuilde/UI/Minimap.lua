@@ -46,9 +46,8 @@ local function Build()
     -- Icône : l'emblème de la guilde s'il en a un, sinon une caisse de marchandises (neutre).
     -- Découpée en rond sous l'anneau doré.
     local icon = btn:CreateTexture(nil, "ARTWORK")
-    local brand = ns.Brand()
-    icon:SetTexture(brand and brand.minimap or ns.NEUTRAL_ICON)
-    if not brand then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    btn.icon = icon
+    M.ApplyBrand()
     icon:SetSize(20, 20)
     icon:SetPoint("TOPLEFT", 6, -5)
     if icon.SetMask then icon:SetMask("Interface\\CharacterFrame\\TempPortraitAlphaMask") end
@@ -115,6 +114,14 @@ local function Build()
 end
 
 -- Affiche ou masque le bouton selon l'option (/comptoir minicarte ou Mes métiers)
+-- Icône : emblème de la guilde, ou caisse neutre (pas d'emblème, ou emblème masqué)
+function M.ApplyBrand()
+    if not btn or not btn.icon then return end
+    local brand = ns.Brand()
+    btn.icon:SetTexture(brand and brand.minimap or ns.NEUTRAL_ICON)
+    if brand then btn.icon:SetTexCoord(0, 1, 0, 1) else btn.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+end
+
 function M.Update()
     if ns.db.ui.minimap.hide then
         if btn then btn:Hide() end
@@ -124,7 +131,7 @@ function M.Update()
     end
 end
 
-ns.Listen("GUILD_READY", M.Update)
+ns.Listen("GUILD_READY", function() M.Update() M.ApplyBrand() end)
 ns.Listen("ORDERS_CHANGED", UpdateBadge)
 ns.Listen("SEEN_CHANGED", UpdateBadge)
 ns.Listen("ME_RESOLVED", UpdateBadge)

@@ -25,6 +25,7 @@ Everyone in the guild who wants to browse or order needs the addon.
 | `/comptoir verbose` | also show errors in your chat (for testing); type again to turn off |
 | `/comptoir minimap` | show or hide the minimap button |
 | `/comptoir debug` | write a diagnostic to the log and open it |
+| `/comptoir diag` | write the game client's available functions and skills to the log |
 | `/comptoir sync` | restart the sync with the guild |
 | `/comptoir reset` | erase the local guild data (asks for confirmation) |
 
@@ -54,6 +55,7 @@ Chaque membre qui veut consulter ou commander doit installer l'addon.
 | `/comptoir verbeux` | affiche aussi les erreurs dans votre chat (pour les tests) ; retaper pour couper |
 | `/comptoir minicarte` | affiche ou masque le bouton de la minicarte |
 | `/comptoir debug` | écrit un diagnostic dans le journal et l'ouvre |
+| `/comptoir diag` | écrit dans le journal les fonctions du jeu disponibles et les compétences lues |
 | `/comptoir sync` | relance la synchronisation avec la guilde |
 | `/comptoir reset` | efface les données de guilde locales (demande confirmation) |
 

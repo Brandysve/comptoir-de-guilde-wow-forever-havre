@@ -43,7 +43,7 @@ ns.UI.Register("profs", function(page)
     local notify = CreateFrame("CheckButton", nil, pane, "UICheckButtonTemplate")
     notify:SetSize(24, 24)
     notify:SetPoint("BOTTOMLEFT", 12, 66)
-    local notifyLabel = W.Text(pane, "GameFontHighlightSmall", L["Afficher les notifications de commande dans le chat"])
+    local notifyLabel = W.Text(pane, "GameFontHighlightSmall", L["Notifications dans le chat"])
     notifyLabel:SetPoint("LEFT", notify, "RIGHT", 2, 0)
     notify:SetScript("OnClick", function(self) ns.db.settings.notify = self:GetChecked() and true or false end)
     W.SetTooltip(notify, L["Notifications dans le chat"],
@@ -51,14 +51,27 @@ ns.UI.Register("profs", function(page)
 
     local mini = CreateFrame("CheckButton", nil, pane, "UICheckButtonTemplate")
     mini:SetSize(24, 24)
-    mini:SetPoint("BOTTOMLEFT", 420, 66)
-    local miniLabel = W.Text(pane, "GameFontHighlightSmall", L["Afficher le bouton de la minicarte"])
+    mini:SetPoint("BOTTOMLEFT", 250, 66)
+    local miniLabel = W.Text(pane, "GameFontHighlightSmall", L["Bouton de la minicarte"])
     miniLabel:SetPoint("LEFT", mini, "RIGHT", 2, 0)
     mini:SetScript("OnClick", function(self)
         ns.db.ui.minimap.hide = not self:GetChecked()
         ns.Minimap.Update()
     end)
     W.SetTooltip(mini, L["Bouton de la minicarte"], L["Le Comptoir reste accessible par /comptoir et par le menu des addons de la minicarte."])
+
+    -- Emblème de la guilde (filigrane et icône de minicarte) : seulement pour une guilde qui en a un
+    local brand = CreateFrame("CheckButton", nil, pane, "UICheckButtonTemplate")
+    brand:SetSize(24, 24)
+    brand:SetPoint("BOTTOMLEFT", 470, 66)
+    local brandLabel = W.Text(pane, "GameFontHighlightSmall", L["Emblème de la guilde"])
+    brandLabel:SetPoint("LEFT", brand, "RIGHT", 2, 0)
+    brand:SetScript("OnClick", function(self)
+        ns.db.settings.brand = self:GetChecked() and true or false
+        W.ApplyBrand()
+        if ns.Minimap and ns.Minimap.ApplyBrand then ns.Minimap.ApplyBrand() end
+    end)
+    W.SetTooltip(brand, L["Emblème de la guilde"], L["Affiche l'emblème de votre guilde en filigrane dans les fiches et sur le bouton de la minicarte."])
 
     local journal = W.Button(pane, L["Journal"], 100, 24)
     local resync = W.Button(pane, L["Resynchroniser"], 150, 24)
@@ -77,7 +90,12 @@ ns.UI.Register("profs", function(page)
     function page:Refresh()
         notify:SetChecked(ns.db.settings.notify ~= false)
         mini:SetChecked(not ns.db.ui.minimap.hide)
+        local hasBrand = ns.BrandAvailable()
+        brand:SetShown(hasBrand)
+        brandLabel:SetShown(hasBrand)
+        brand:SetChecked(ns.db.settings.brand ~= false)
         local mine = ns.Scanner.MyProfessions()
+        ns.Scanner.ScanLockpicking()   -- relit la compétence (ne publie que si elle a changé)
         local lp = ns.Scanner.Lockpicking()
         if lp then
             mine[Data.LOCK] = { name = L["Crochetage"], icon = Data.ProfIcon(Data.LOCK), skill = lp.skill, max = lp.max, lock = lp }
@@ -96,10 +114,14 @@ ns.UI.Register("profs", function(page)
                 local pub = prof and prof.p[k]
                 c.icon:SetTexture(inf.icon or Data.ProfIcon(k))
                 c.name:SetText(inf.name)
-                c.skill:SetText(("|cff9d9d9d%s%d / %d|r"):format(inf.lock and inf.lock.estimated and "~" or "", inf.skill, inf.max))
+                if inf.lock and not inf.skill then
+                    c.skill:SetText("|cff9d9d9d" .. L["Sait crocheter"] .. "|r")
+                else
+                    c.skill:SetText(("|cff9d9d9d%d / %d|r"):format(inf.skill or 0, inf.max or 0))
+                end
                 if inf.lock then
                     c.state:SetText(pub and (L["|cff%sVisible par la guilde|r pour l'ouverture des coffres%s."]):format(W.GREEN,
-                        inf.lock.estimated and L[" (compétence estimée d'après votre niveau)"] or "")
+                        inf.skill and "" or L[" (niveau non fourni par le jeu)"])
                         or L["Sera publié à la prochaine synchronisation."])
                 elseif pub and Data.GATHER[k] then
                     local n = #Data.GatherRids(k, inf.skill)

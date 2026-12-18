@@ -1,5 +1,17 @@
 # Historique des versions
 
+## 0.2.0
+- Vue Artisans : cliquer sur un artisan ouvre sa page, construite comme la vue Objets avec un filtre de métier :
+  menu des catégories, catégories repliables, fiche de la recette à droite (l'artisan en tête des artisans) et bouton Commander.
+  Ses métiers s'affichent en pastilles en haut ; un bouton « Artisans » ramène à la liste, filtre et recherche compris.
+- Vue Artisans : la recherche porte aussi sur les recettes. Avec un métier choisi (Enchantement par ex.), « cape » ne garde
+  que les artisans qui ont une recette correspondante, avec leur nombre (« 4 recettes ») ; leur page s'ouvre déjà filtrée.
+- Crochetage : la vraie compétence est lue dans l'onglet Compétences de WoW Forever (C_SkillInfo) et republiée quand elle progresse.
+  Plus aucune estimation d'après le niveau : sans chiffre fourni par le jeu, la fiche indique « Sait crocheter ».
+  Les anciens 300 / 300 estimés ne sont plus affichés comme un chiffre.
+- Nouvelle commande `/comptoir diag` : fonctions du jeu disponibles et compétences lues, écrites dans le journal (copiable).
+- Mes métiers : case « Emblème de la guilde » pour masquer le filigrane et l'emblème de la minicarte (guildes ayant un emblème).
+
 ## 0.1.17
 - Correction : la fiche affichée à droite du catalogue reste figée quand elle ne fait plus partie des résultats
   (ex. Crochetage restait affiché après avoir changé de filtre de métier). Même correction pour la vue Artisans.

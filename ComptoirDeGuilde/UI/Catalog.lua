@@ -8,6 +8,15 @@ ns.UI.Register("catalog", function(page)
     page.prof = nil
     page.cat = nil          -- catégorie choisie dans le menu (nil = toutes)
     page.collapsed = {}     -- [métier] = { [catégorie] = true } : groupes repliés
+    -- Page d'un artisan (vue Artisans) : ses recettes, rangées par catégorie comme la vue Objets
+    page.artisan = nil      -- nom complet de l'artisan ouvert, nil = liste des membres
+    page.aprof = nil        -- métier affiché sur sa page
+    page.aSel = nil         -- recette choisie sur sa page
+
+    -- Métier et recette « courants » : ceux de la page d'artisan si elle est ouverte
+    local function CurProf() if page.artisan then return page.aprof end return page.prof end
+    local function SelRid() if page.artisan then return page.aSel end return page.selRid end
+    local function SetSel(rid) if page.artisan then page.aSel = rid else page.selRid = rid end end
 
     ---------------------------------------------------------------------
     -- Barre d'outils : recherche, filtres de métier, bascule de vue
@@ -54,7 +63,7 @@ ns.UI.Register("catalog", function(page)
     rightEmpty:SetPoint("TOPLEFT", 40, -120)
     rightEmpty:SetPoint("TOPRIGHT", -40, -120)
 
-    local Refresh, RefreshRight
+    local Refresh, RefreshRight, OpenArtisan, CloseArtisan
 
     ---------------------------------------------------------------------
     -- Liste de gauche (recettes ou membres)
@@ -92,8 +101,9 @@ ns.UI.Register("catalog", function(page)
                 Refresh()
                 return
             end
-            if self.data.rid then page.selRid = self.data.rid else page.selMember = self.data.name end
             PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+            if not self.data.rid then OpenArtisan(self.data.name, self.data.matches) return end
+            SetSel(self.data.rid)
             list:Refresh()
             RefreshRight()
         end)
@@ -131,7 +141,7 @@ ns.UI.Register("catalog", function(page)
             if d.online > 0 then sub = sub .. (L[" · |cff%s%d en ligne|r"]):format(W.GREEN, d.online) end
             row.sub:SetText(sub)
             row.dot:Hide()
-            row.sel:SetShown(page.selRid == d.rid)
+            row.sel:SetShown(SelRid() == d.rid)
         else
             local p = d.profile
             if CLASS_ICON_TCOORDS and p.c and CLASS_ICON_TCOORDS[p.c] then
@@ -145,19 +155,44 @@ ns.UI.Register("catalog", function(page)
             row.name:SetTextColor(1, 1, 1)
             local parts = {}
             for k, prof in pairs(p.p) do
-                parts[#parts + 1] = ("%s %d"):format(Data.ProfName(k), prof.s or 0)
+                if k == Data.LOCK then
+                    local sk = Data.HasSkill(prof) and tostring(prof.s) or L["oui"]
+                    parts[#parts + 1] = ("%s %s"):format(Data.ProfName(k), sk)
+                else
+                    parts[#parts + 1] = ("%s %d"):format(Data.ProfName(k), prof.s or 0)
+                end
             end
             table.sort(parts)
-            row.sub:SetText(table.concat(parts, " · "))
+            local sub = table.concat(parts, " · ")
+            -- recherche de recettes : nombre de recettes correspondantes de ce membre
+            if d.matches then
+                sub = ("|cffffd100%s|r · %s"):format((L["%d recette%s"]):format(d.matches, d.matches > 1 and "s" or ""), sub)
+            end
+            row.sub:SetText(sub)
             row.dot:Show()
             row.dot:SetOnline(Data.IsOnline(d.name))
-            row.sel:SetShown(page.selMember == d.name)
+            row.sel:Hide()
         end
     end, function(d) return d.kind == "cat" and 24 or 40 end)
 
     ---------------------------------------------------------------------
     -- Menu des catégories (visible quand un métier est filtré dans la vue Objets)
     ---------------------------------------------------------------------
+    -- Retour à la liste des artisans (page d'un artisan)
+    local back = W.Button(left, "", 280, 22)
+    back:SetPoint("TOPLEFT", 8, -6)
+    back:SetPoint("RIGHT", -8, 0)
+    back.arrow = back:CreateTexture(nil, "OVERLAY")
+    back.arrow:SetTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up")
+    back.arrow:SetSize(20, 20)
+    back.arrow:SetPoint("LEFT", 2, 0)
+    back:Hide()
+    W.SetTooltip(back, L["Artisans"], L["Revenir à la liste des artisans."])
+    back:SetScript("OnClick", function()
+        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+        CloseArtisan()
+    end)
+
     local catBtn = W.Button(left, "", 280, 22)
     catBtn:SetPoint("TOPLEFT", 8, -6)
     catBtn:SetPoint("RIGHT", -8, 0)
@@ -195,7 +230,19 @@ ns.UI.Register("catalog", function(page)
     catBtn:SetScript("OnClick", function()
         if catMenu:IsShown() then catMenu:Hide() return end
         local items = { { id = nil, name = L["Toutes les catégories"] } }
-        for _, c in ipairs(Data.CategoryList(page.prof)) do items[#items + 1] = c end
+        local k = CurProf()
+        -- sur la page d'un artisan, seulement les catégories où il a des recettes
+        local present
+        if page.artisan then
+            present = {}
+            local c = Data.Index().cats[k]
+            for _, it in ipairs(Data.SearchRecipes("", k, page.artisan)) do
+                present[(c and c.of[it.rid]) or 0] = true
+            end
+        end
+        for _, c in ipairs(Data.CategoryList(k)) do
+            if not present or present[c.id] then items[#items + 1] = c end
+        end
         catMenu:SetHeight(math.min(#items * 20 + 10, 320))
         catList:SetData(items)
         catMenu:Show()
@@ -223,7 +270,7 @@ ns.UI.Register("catalog", function(page)
     rv.iconBtn:SetPoint("TOPLEFT", 14, -14)
     rv.icon = W.Icon(rv.iconBtn, 42)
     rv.icon:SetPoint("CENTER")
-    rv.iconBtn:SetScript("OnEnter", function(self) if page.selRid then Data.ShowRecipeTooltip(self, page.selRid) end end)
+    rv.iconBtn:SetScript("OnEnter", function(self) if SelRid() then Data.ShowRecipeTooltip(self, SelRid()) end end)
     rv.iconBtn:SetScript("OnLeave", GameTooltip_Hide)
     rv.name = W.Text(rv, "GameFontNormalLarge")
     rv.name:SetPoint("TOPLEFT", rv.iconBtn, "TOPRIGHT", 10, -2)
@@ -287,7 +334,8 @@ ns.UI.Register("catalog", function(page)
         row.you:SetShown(me)
     end)
 
-    local function ShowRecipe(rid, light)
+    -- first : artisan à placer en tête de la liste (page d'un artisan)
+    local function ShowRecipe(rid, light, first)
         local e = Data.Index().byRecipe[rid]
         if not e then return false end
         rv.icon:SetTexture(Data.RecipeIcon(rid, e.prof))
@@ -350,76 +398,54 @@ ns.UI.Register("catalog", function(page)
         if light then rv.crafters:Refresh() return true end
         local items = {}
         for _, c in ipairs(Data.SortedCrafters(e)) do
-            items[#items + 1] = { rid = rid, name = c.name, skill = c.skill, max = c.max, prof = c.prof, e = c.e }
+            local it = { rid = rid, name = c.name, skill = c.skill, max = c.max, prof = c.prof }
+            if first and c.name == first then table.insert(items, 1, it) else items[#items + 1] = it end
         end
         rv.crafters:SetData(items)
         return true
     end
 
     ---------------------------------------------------------------------
-    -- Fiche membre (vue Artisans)
+    -- Page d'un artisan : ouverture et retour à la liste
     ---------------------------------------------------------------------
-    local mv = CreateFrame("Frame", nil, right)
-    mv:SetAllPoints()
-    mv.name = W.Text(mv, "GameFontNormalLarge")
-    mv.name:SetPoint("TOPLEFT", 16, -16)
-    mv.status = W.Text(mv, "GameFontHighlightSmall")
-    mv.status:SetPoint("TOPLEFT", mv.name, "BOTTOMLEFT", 0, -4)
-    mv.listArea = CreateFrame("Frame", nil, mv)
-    mv.listArea:SetPoint("TOPLEFT", 4, -54)
-    mv.listArea:SetPoint("BOTTOMRIGHT", -4, 4)
-    mv.list = W.List(mv.listArea, 26, function(row)
-        W.RowBase(row)
-        row.icon = W.Icon(row, 18)
-        row.icon:SetPoint("LEFT", 10, 0)
-        row.text = W.Text(row, "GameFontHighlight")
-        row.text:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
-        row.text:SetPoint("RIGHT", -110, 0)
-        row.text:SetWordWrap(false)
-        row.head = W.Text(row, "GameFontNormal")
-        row.head:SetPoint("BOTTOMLEFT", 6, 4)
-        row.btn = W.Button(row, L["Commander"], 96, 20)
-        row.btn:SetPoint("RIGHT", -6, 0)
-        row.btn:SetScript("OnClick", function(self)
-            local d = self:GetParent().data
-            page.Act(d.rid, d.crafter)
-        end)
-        row:SetScript("OnEnter", function(self)
-            if self.data.kind == "recipe" then Data.ShowRecipeTooltip(self, self.data.rid) end
-        end)
-        row:SetScript("OnLeave", GameTooltip_Hide)
-        row:SetScript("OnClick", function(self)
-            local d = self.data
-            if d.kind == "recipe" and d.crafter ~= ns.me then page.Act(d.rid, d.crafter) end
-        end)
-    end, function(row, d)
-        local isHead = d.kind == "header" or d.kind == "sub"
-        row:SetEnabled(not isHead)
-        row.head:SetShown(isHead)
-        row.icon:SetShown(not isHead)
-        row.text:SetShown(not isHead)
-        row.btn:SetShown(not isHead and d.crafter ~= ns.me)
-        if isHead then
-            row.head:SetFontObject(d.kind == "sub" and GameFontNormalSmall or GameFontNormal)
-            row.head:SetText(d.kind == "sub" and ("|cffc8b27a" .. d.text .. "|r") or d.text)
-            row.head:ClearAllPoints()
-            row.head:SetPoint("BOTTOMLEFT", d.kind == "sub" and 14 or 6, 4)
-        else
-            row.btn:SetText(Data.IsLock(d.rid) and L["Chuchoter"] or L["Commander"])
-            row.icon:SetTexture(Data.RecipeIcon(d.rid, d.prof))
-            local name = Data.RecipeName(d.rid)
-            row.text:SetText(name or L["Chargement…"])
-            if name then row.text:SetTextColor(Data.RecipeColor(d.rid)) else row.text:SetTextColor(0.5, 0.5, 0.5) end
+    -- Le métier à afficher : le filtre en cours s'il l'a, sinon celui où la recherche
+    -- trouve des recettes, sinon son premier métier.
+    local function PickProf(name, query)
+        local profs = Data.MemberProfs(name)
+        if #profs == 0 then return nil end
+        if page.prof then
+            for _, p in ipairs(profs) do if p.key == page.prof then return p.key end end
         end
-    end)
+        if ns.Trim(query or "") ~= "" then
+            for _, p in ipairs(profs) do
+                if #Data.SearchRecipes(query, p.key, name) > 0 then return p.key end
+            end
+        end
+        return profs[1].key
+    end
 
-    local function ShowMember(name, light)
-        local p = ns.G.profiles[name]
-        if not p then return false end
-        mv.name:SetText(ns.ColoredName(name))
-        mv.status:SetText(Data.StatusText(name) .. (L["  |cff9d9d9d· profil mis à jour %s|r"]):format(ns.Ago(p.v)))
-        if light then mv.list:Refresh() else mv.list:SetData(Data.MemberRecipes(name, search:GetText(), page.prof)) end
-        return true
+    function OpenArtisan(name, matches)
+        page.listQuery = search:GetText()
+        page.listProf = page.prof
+        -- la recherche suit si elle portait sur des recettes (« cape »), sinon (nom du membre) on la vide
+        local query = (matches and matches > 0) and page.listQuery or ""
+        page.artisan = name
+        page.aprof = PickProf(name, query)
+        page.aSel = nil
+        page.cat = nil
+        catMenu:Hide()
+        search:SetText(query)
+        Refresh()
+    end
+
+    function CloseArtisan()
+        if not page.artisan then return end
+        page.artisan, page.aprof, page.aSel = nil, nil, nil
+        page.prof = page.listProf
+        page.cat = nil
+        catMenu:Hide()
+        search:SetText(page.listQuery or "")
+        Refresh()
     end
 
     ---------------------------------------------------------------------
@@ -427,21 +453,26 @@ ns.UI.Register("catalog", function(page)
     ---------------------------------------------------------------------
     function RefreshRight()
         rv:Hide()
-        mv:Hide()
         rightEmpty:Hide()
-        if page.mode == "items" then
-            if page.selRid and ShowRecipe(page.selRid) then rv:Show() return end
+        local rid = SelRid()
+        if page.mode == "items" or page.artisan then
+            if rid and ShowRecipe(rid, false, page.artisan) then rv:Show() return end
+        end
+        if page.artisan then
+            rightEmpty:SetText((L["Choisissez une recette de %s à gauche pour voir ses composants et la lui commander."]):format(ns.Short(page.artisan)))
+        elseif page.mode == "items" then
             rightEmpty:SetText(L["Choisissez une recette à gauche pour voir ses composants et les artisans qui la connaissent.\n\n|cff7f7f7fAstuce : la recherche ignore les accents, « epee » trouve « Épée ».|r"])
         else
-            if page.selMember and ShowMember(page.selMember) then mv:Show() return end
-            rightEmpty:SetText(L["Choisissez un membre à gauche pour voir toutes ses recettes."])
+            rightEmpty:SetText(L["Choisissez un artisan à gauche pour parcourir ses recettes par catégorie.\n\n|cff7f7f7fAstuce : choisissez un métier puis cherchez une recette, « cape » par exemple : seuls les artisans qui la connaissent restent affichés.|r"])
         end
         rightEmpty:Show()
     end
 
     local function RefreshChips()
         for _, c in ipairs(chips.pool) do c:Hide() end
-        local profs = Data.ProfList()
+        -- page d'un artisan : seulement ses métiers, et l'un d'eux est toujours choisi
+        local profs = page.artisan and Data.MemberProfs(page.artisan) or Data.ProfList()
+        local cur = CurProf()
         for i, p in ipairs(profs) do
             local c = chips.pool[i]
             if not c then
@@ -455,7 +486,11 @@ ns.UI.Register("catalog", function(page)
                 c.glow:SetAllPoints()
                 c:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
                 c:SetScript("OnClick", function(self)
-                    if page.prof == self.key then page.prof = nil else page.prof = self.key end
+                    if page.artisan then
+                        if page.aprof == self.key then return end
+                        page.aprof = self.key
+                        page.aSel = nil
+                    elseif page.prof == self.key then page.prof = nil else page.prof = self.key end
                     page.cat = nil
                     catMenu:Hide()
                     Refresh()
@@ -463,7 +498,9 @@ ns.UI.Register("catalog", function(page)
                 c:SetScript("OnEnter", function(self)
                     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
                     GameTooltip:SetText(self.label, 1, 1, 1)
-                    GameTooltip:AddLine(page.prof == self.key and L["Cliquez pour retirer le filtre."] or L["Cliquez pour n'afficher que ce métier."], nil, nil, nil, true)
+                    local hint = page.artisan and L["Cliquez pour afficher les recettes de ce métier."]
+                        or (page.prof == self.key and L["Cliquez pour retirer le filtre."] or L["Cliquez pour n'afficher que ce métier."])
+                    GameTooltip:AddLine(hint, nil, nil, nil, true)
                     GameTooltip:Show()
                 end)
                 c:SetScript("OnLeave", GameTooltip_Hide)
@@ -471,9 +508,9 @@ ns.UI.Register("catalog", function(page)
             end
             c.key, c.label = p.key, p.name
             c.icon:SetTexture(Data.ProfIcon(p.key))
-            local active = page.prof == p.key
+            local active = cur == p.key
             c.glow:SetShown(active)
-            c.icon:SetDesaturated(page.prof ~= nil and not active)
+            c.icon:SetDesaturated(cur ~= nil and not active)
             c:SetPoint("LEFT", (i - 1) * 27, 0)
             c:Show()
         end
@@ -486,56 +523,83 @@ ns.UI.Register("catalog", function(page)
         modeItems:SetNormalFontObject(items and GameFontHighlight or GameFontNormal)
         modeMembers:SetNormalFontObject(items and GameFontNormal or GameFontHighlight)
         if search.Instructions then
-            search.Instructions:SetText(items and L["Objet, recette ou membre"] or L["Membre ou métier"])
+            search.Instructions:SetText(items and L["Objet, recette ou membre"]
+                or page.artisan and (L["Recette de %s"]):format(ns.Short(page.artisan))
+                or L["Membre, métier ou recette"])
         end
     end
 
+    -- Garde la sélection si elle fait partie des résultats ; un seul résultat est choisi d'office
+    local function KeepSelection(items, cur, key)
+        if #items == 1 then return items[1][key] end
+        if cur then
+            for _, it in ipairs(items) do if it[key] == cur then return cur end end
+        end
+        return nil
+    end
+
     function Refresh()
+        -- page d'un artisan qui n'est plus dans la guilde ou n'a plus de métier : retour à la liste
+        if page.artisan then
+            local p = ns.G and ns.G.profiles[page.artisan]
+            if not p or type(p.p) ~= "table" or not next(p.p) or not Data.InGuild(page.artisan) then
+                page.artisan, page.aprof, page.aSel = nil, nil, nil
+                page.prof = page.listProf
+            elseif not p.p[page.aprof] then
+                page.aprof = PickProf(page.artisan, "")
+                page.aSel = nil
+            end
+        end
         RefreshChips()
         RefreshModeButtons()
         local q = search:GetText()
         local items
-        local hasCats = page.mode == "items" and page.prof and Data.Index().cats[page.prof] ~= nil
-        catBtn:SetShown(hasCats and true or false)
-        if not hasCats then catMenu:Hide() end
-        list.box:SetPoint("TOPLEFT", 4, hasCats and -32 or -4)
-        if page.mode == "items" then
-            items = Data.SearchRecipes(q, page.prof)
+        local k = CurProf()
+        local recipes = page.mode == "items" or page.artisan ~= nil
+        local hasCats = recipes and k and Data.Index().cats[k] ~= nil or false
+        local top = 4
+        back:SetShown(page.artisan ~= nil)
+        if page.artisan then
+            back:SetText((L["Artisans  ·  %s"]):format(ns.ColoredName(page.artisan)))
+            top = top + 26
+        end
+        catBtn:SetShown(hasCats)
+        if hasCats then
+            catBtn:SetPoint("TOPLEFT", 8, -(top + 2))
+            top = top + 28
+        else
+            catMenu:Hide()
+        end
+        list.box:SetPoint("TOPLEFT", 4, -top)
+        if recipes then
+            items = Data.SearchRecipes(q, k, page.artisan)
             -- La fiche affichée doit appartenir aux résultats : sinon elle restait figée
             -- (ex. Crochetage, seul résultat de son filtre, restait affiché sur les autres métiers)
-            if #items == 1 then page.selRid = items[1].rid
-            elseif page.selRid then
-                local found = false
-                for _, it in ipairs(items) do if it.rid == page.selRid then found = true break end end
-                if not found then page.selRid = nil end
-            end
+            SetSel(KeepSelection(items, SelRid(), "rid"))
             if hasCats then
                 if page.cat ~= nil then
                     local exists = false
-                    for _, c in ipairs(Data.CategoryList(page.prof)) do if c.id == page.cat then exists = true end end
+                    for _, c in ipairs(Data.CategoryList(k)) do if c.id == page.cat then exists = true end end
                     if not exists then page.cat = nil end
                 end
-                catBtn:SetText((L["Catégorie : %s"]):format(page.cat == nil and L["Toutes les catégories"] or Data.CategoryName(page.prof, page.cat)))
+                catBtn:SetText((L["Catégorie : %s"]):format(page.cat == nil and L["Toutes les catégories"] or Data.CategoryName(k, page.cat)))
                 -- en recherche, on déplie tout pour ne rien cacher
-                local collapsed = (ns.Trim(q) == "") and page.collapsed[page.prof] or nil
-                items = Data.GroupByCategory(items, page.prof, collapsed, page.cat)
+                local collapsed = (ns.Trim(q) == "") and page.collapsed[k] or nil
+                items = Data.GroupByCategory(items, k, collapsed, page.cat)
             end
         else
             items = Data.SearchMembers(q, page.prof)
-            if #items == 1 then page.selMember = items[1].name
-            elseif page.selMember then
-                local found = false
-                for _, it in ipairs(items) do if it.name == page.selMember then found = true break end end
-                if not found then page.selMember = nil end
-            end
         end
         list:SetData(items, true)
         leftEmpty:SetShown(#items == 0)
-        -- Compteur d'artisans : visible seulement dans la vue Artisans, la liste remonte pour lui laisser la place
-        local showFooter = page.mode == "members" and #items > 0
+        -- Pied de liste discret : compteur d'artisans, ou état de l'artisan ouvert
+        local showFooter = (page.mode == "members" and #items > 0) or page.artisan ~= nil
         footer:SetShown(showFooter)
         list.box:SetPoint("BOTTOMRIGHT", -16, showFooter and 22 or 4)
-        if showFooter then
+        if page.artisan then
+            local p = ns.G.profiles[page.artisan]
+            footer:SetText((L["%s · profil mis à jour %s"]):format(Data.StatusText(page.artisan), ns.Ago(p and p.v)))
+        elseif showFooter then
             local online = 0
             for _, m in ipairs(items) do
                 if m.name ~= ns.me and Data.IsOnline(m.name) then online = online + 1 end
@@ -551,6 +615,8 @@ ns.UI.Register("catalog", function(page)
         if #items == 0 then
             if #Data.Index().list == 0 then
                 leftEmpty:SetText(L["Aucun métier publié pour l'instant.\n\nChaque membre doit avoir l'addon et ouvrir une fois la fenêtre de ses métiers. Les recettes arrivent ensuite toutes seules."])
+            elseif page.artisan then
+                leftEmpty:SetText((L["Aucune recette de %s pour « %s ».\n\nEssayez un autre mot ou un autre de ses métiers."]):format(ns.Short(page.artisan), ns.Trim(q)))
             else
                 leftEmpty:SetText((L["Aucun résultat pour « %s ».\n\nEssayez un autre mot%s."]):format(ns.Trim(q), page.prof and L[" ou retirez le filtre de métier"] or ""))
             end
@@ -559,6 +625,13 @@ ns.UI.Register("catalog", function(page)
     end
 
     local function SetMode(m)
+        -- quitter la page d'un artisan : on retrouve la liste comme on l'avait laissée
+        if page.artisan then
+            page.artisan, page.aprof, page.aSel = nil, nil, nil
+            page.prof = page.listProf
+            page.cat = nil
+            search:SetText(page.listQuery or "")
+        end
         page.mode = m
         PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
         Refresh()
@@ -571,10 +644,11 @@ ns.UI.Register("catalog", function(page)
     -- Mise à jour légère : textes des lignes visibles, sans reconstruire les listes
     function page:Repaint()
         list:Refresh()
-        if rv:IsShown() and page.selRid then ShowRecipe(page.selRid, true)
-        elseif mv:IsShown() and page.selMember then ShowMember(page.selMember, true) end
+        if rv:IsShown() and SelRid() then ShowRecipe(SelRid(), true, page.artisan) end
     end
 
     page:SetScript("OnShow", function() search:SetFocus() end)
     page.Refresh = Refresh
+    page.OpenArtisan = function(name, matches) OpenArtisan(name, matches) end
+    page.CloseArtisan = function() CloseArtisan() end
 end)

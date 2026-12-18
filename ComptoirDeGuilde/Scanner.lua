@@ -203,25 +203,44 @@ ns.On("SKILL_LINES_CHANGED", function()
     ns.Debounce("prune", 2, Scanner.Prune)
 end)
 ---------------------------------------------------------------------------
--- Crochetage (voleurs) : compétence lue dans l'onglet Compétences quand le jeu
--- la fournit ; sinon estimée d'après le niveau (5 points par niveau, 300 au plus).
+-- Crochetage (voleurs) : compétence lue dans l'onglet Compétences du jeu ;
+-- si le jeu ne la donne pas, seulement « Sait crocheter », sans chiffre.
 ---------------------------------------------------------------------------
 local LOCK_NAMES = { ["crochetage"] = true, ["lockpicking"] = true }
 
+-- Compétence de crochetage, lue dans l'onglet Compétences du jeu.
+-- WoW Forever : C_SkillInfo.GetSkillLineInfoByID(633) → { rank, maxRank, name, ... }.
+-- Ancien client : GetSkillLineInfo. Si aucune des deux ne répond, on sait seulement que le voleur
+-- connaît Crochetage : pas de chiffre (jamais d'estimation).
+function Scanner.SkillLineInfo(id)
+    local api = C_SkillInfo
+    if api and api.GetSkillLineInfoByID then
+        local ok, info = pcall(api.GetSkillLineInfoByID, id)
+        if ok and type(info) == "table" and type(info.rank) == "number" and type(info.maxRank) == "number" and info.maxRank > 0 then
+            return info
+        end
+    end
+    return nil
+end
+
 function Scanner.Lockpicking()
     if ns.myClass ~= "ROGUE" then return nil end
+    local info = Scanner.SkillLineInfo(ns.Data.LOCK)
+    if info then
+        return { skill = info.rank, max = info.maxRank, source = L["compétences"] }
+    end
     if GetNumSkillLines and GetSkillLineInfo then
         for i = 1, GetNumSkillLines() do
             local name, isHeader, _, rank, _, _, maxRank = GetSkillLineInfo(i)
-            if name and not isHeader and LOCK_NAMES[ns.Fold(name)] then
-                return { skill = rank or 0, max = maxRank or 300, source = L["compétences"] }
+            if name and not isHeader and LOCK_NAMES[ns.Fold(name)] and rank and maxRank and maxRank > 0 then
+                return { skill = rank, max = maxRank, source = L["compétences"] }
             end
         end
     end
     local known = (IsPlayerSpell and IsPlayerSpell(ns.Data.PICK_LOCK_SPELL))
         or (IsSpellKnown and IsSpellKnown(ns.Data.PICK_LOCK_SPELL))
     if known then
-        return { skill = math.min(300, (UnitLevel("player") or 1) * 5), max = 300, estimated = true, source = L["niveau"] }
+        return { source = L["sort connu"] }   -- niveau inconnu : pas de chiffre
     end
     return nil
 end
@@ -246,11 +265,14 @@ function Scanner.ScanLockpicking()
     end
     local name = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(ns.Data.PICK_LOCK_SPELL)) or L["Crochetage"]
     local cur = prof.p[ns.Data.LOCK]
-    local e = lp.estimated or nil
-    if cur and cur.s == lp.skill and cur.m == lp.max and cur.e == e then return end
-    prof.p[ns.Data.LOCK] = { n = name, s = lp.skill, m = lp.max, r = "", e = e }
+    if cur and cur.s == lp.skill and cur.m == lp.max and cur.e == nil then return end
+    prof.p[ns.Data.LOCK] = { n = name, s = lp.skill, m = lp.max, r = "" }
     prof.v = ns.Now()
-    ns.Info((L["Crochetage publié : %d / %d (%s)."]):format(lp.skill, lp.max, lp.source))
+    if lp.skill then
+        ns.Info((L["Crochetage publié : %d / %d (%s)."]):format(lp.skill, lp.max, lp.source))
+    else
+        ns.Info(L["Crochetage publié, sans niveau : le jeu ne donne pas la compétence."])
+    end
     ns.Data.Invalidate()
     ns.Changed("DATA_CHANGED")
     Publish()
@@ -259,6 +281,7 @@ end
 local function QueueLock() ns.Debounce("lockpick", 2, Scanner.ScanLockpicking) end
 ns.On("SKILL_LINES_CHANGED", QueueLock)
 ns.On("PLAYER_LEVEL_UP", QueueLock)
+ns.On("CHAT_MSG_SKILL", QueueLock)   -- « Votre compétence en Crochetage passe à … »
 ns.Listen("ME_RESOLVED", QueueLock)
 
 ns.Listen("GUILD_READY", function()

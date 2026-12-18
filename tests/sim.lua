@@ -150,11 +150,17 @@ local function newClient(short, opts)
     env.GetProfessions = function() if opts.recipes or opts.gather then return 1 end return nil end
     env.UnitLevel = function() return opts.level or 60 end
     if opts.lockSkill then
-        env.GetNumSkillLines = function() return 2 end
-        env.GetSkillLineInfo = function(i)
-            if i == 1 then return "Compétences de classe", true end
-            return "Crochetage", false, nil, opts.lockSkill, 0, 0, 300
-        end
+        -- WoW Forever : onglet Compétences exposé par C_SkillInfo
+        local lines = {
+            { name = "Compétences de classe", isHeader = true, rank = 0, maxRank = 0, skillID = 0 },
+            { name = "Crochetage", isHeader = false, rank = opts.lockSkill, maxRank = 300, skillID = 633 },
+        }
+        env.C_SkillInfo = {
+            GetNumSkillLines = function() return #lines end,
+            GetSkillLineInfo = function(i) return lines[i] end,
+            GetSkillLineInfoByID = function(id) for _, l in ipairs(lines) do if l.skillID == id then return l end end end,
+        }
+        c.setLock = function(v) lines[2].rank = v end
     end
     env.IsPlayerSpell = function(id) return opts.class == "ROGUE" and id == 1804 end
     env.GetProfessionInfo = function()
@@ -335,6 +341,18 @@ g = bob.ns.Data.GroupByCategory(bob.ns.Data.SearchRecipes("", 197), 197, nil, 20
 check(#g == 2 and g[1].text == "Tissu" and g[2].rid == 2963, "menu : une seule catégorie affichée")
 g = bob.ns.Data.GroupByCategory(bob.ns.Data.SearchRecipes("robe", 197), 197, nil, nil)
 check(#g == 2 and g[2].rid == 2385, "la recherche fonctionne à l'intérieur des catégories")
+-- Vue Artisans : la recherche porte aussi sur les recettes
+local sm = bob.ns.Data.SearchMembers("robe", 197)
+check(#sm == 1 and sm[1].name == "Alice Durand" and sm[1].matches == 1, "vue Artisans : « robe » trouve la couturière, 1 recette")
+sm = bob.ns.Data.SearchMembers("alice", nil)
+check(#sm >= 1 and sm[1].name == "Alice Durand" and sm[1].matches == nil, "vue Artisans : recherche par nom de membre, sans compteur")
+sm = bob.ns.Data.SearchMembers("xyzzy", 197)
+check(#sm == 0, "vue Artisans : aucune correspondance")
+local ar = bob.ns.Data.SearchRecipes("", 197, "Alice Durand")
+check(#ar == 2, "page d'artisan : ses 2 recettes de couture")
+check(#bob.ns.Data.SearchRecipes("alice", 197, "Alice Durand") == 0, "page d'artisan : la recherche ne porte que sur les recettes")
+local mp = bob.ns.Data.MemberProfs("Alice Durand")
+check(#mp == 1 and mp[1].key == 197, "métiers d'un artisan")
 local mrc = bob.ns.Data.MemberRecipes("Alice Durand", "", 197)
 check(mrc[2] and mrc[2].kind == "sub" and mrc[2].text == "Robes" and mrc[3].rid == 2385, "vue Artisans : sous-titres de catégorie")
 
@@ -388,10 +406,19 @@ local lockE = bob.ns.Data.Index().byRecipe[bob.ns.Data.LOCK_RID]
 check(lockE ~= nil and #lockE.crafters == 2, "entrée « Ouvrir un coffre » avec les deux voleurs")
 local byName = {}
 for _, c in ipairs(lockE and bob.ns.Data.SortedCrafters(lockE) or {}) do byName[c.name] = c end
-check(byName["Rémi Lame"] and byName["Rémi Lame"].skill == 175 and not byName["Rémi Lame"].e, "compétence lue dans l'onglet Compétences")
-check(byName["Vic Ombre"] and byName["Vic Ombre"].skill == 200 and byName["Vic Ombre"].e == true, "compétence estimée d'après le niveau quand le jeu ne la donne pas")
+check(byName["Rémi Lame"] and byName["Rémi Lame"].skill == 175 and byName["Rémi Lame"].max == 300, "compétence lue via C_SkillInfo (onglet Compétences de Forever)")
+check(byName["Vic Ombre"] and byName["Vic Ombre"].skill == nil, "sans compétence fournie par le jeu : aucun chiffre inventé")
+check(bob.ns.Data.SkillText(byName["Vic Ombre"] or {}) == "Sait crocheter", "affichage « Sait crocheter » sans chiffre")
+check(bob.ns.Data.SkillText({ s = 200, m = 300, e = true, prof = 633 }) == "Sait crocheter", "ancienne valeur estimée (0.1.x) : plus affichée comme un chiffre")
+check(bob.ns.Data.SkillText(byName["Rémi Lame"] or {}) == "175 / 300", "affichage 175 / 300")
 local first = lockE and bob.ns.Data.SortedCrafters(lockE)[1]
-check(first and first.name == "Vic Ombre", "voleurs triés par compétence (200 avant 175)")
+check(first and first.name == "Rémi Lame", "voleurs triés : compétence connue avant inconnue")
+-- progression : la compétence relue est republiée
+remi.setLock(182)
+remi.ns.Scanner.ScanLockpicking()
+advance(60)
+local remiP = bob.ns.G.profiles["Rémi Lame"]
+check(remiP and remiP.p[633] and remiP.p[633].s == 182, "progression du crochetage republiée (182)")
 local hits = bob.ns.Data.SearchRecipes("coffre", nil)
 check(#hits == 1 and hits[1].rid == bob.ns.Data.LOCK_RID, "recherche « coffre » trouve le crochetage")
 check(bob.ns.Data.Recipe(bob.ns.Data.LOCK_RID) == nil, "le crochetage n'est jamais demandé comme recette")
@@ -506,14 +533,15 @@ local function UISmoke(c)
     local env, ns = c.env, c.ns
     local newMock
     local RET = {
-        GetText = function() return "" end, GetHeight = function() return 400 end, GetWidth = function() return 300 end,
+        GetText = function(obj) return rawget(obj, "_text") or "" end, GetHeight = function() return 400 end, GetWidth = function() return 300 end,
         IsShown = function() return true end, IsEnabled = function() return true end, GetChecked = function() return false end,
         GetCenter = function() return 0, 0 end, GetEffectiveScale = function() return 1 end, GetName = function() return "Mock" end,
     }
     local function member(key)
         local m = newMock()
         getmetatable(m).__call = function(_, obj, ...)
-            if RET[key] then return RET[key]() end
+            if RET[key] then return RET[key](obj) end
+            if key == "SetText" and type(obj) == "table" then rawset(obj, "_text", (...)) end
             if key == "SetDataProvider" and obj.view then
                 obj.rows = {}
                 for _, item in ipairs(...) do
@@ -582,7 +610,24 @@ local function UISmoke(c)
     local cat = ns.UI.pages.catalog
     try("catalogue, vue Objets", function() cat:Refresh() end)
     try("catalogue, sélection d'une recette", function() cat.selRid = 2385 cat:Refresh() end)
-    try("catalogue, vue Artisans", function() cat.mode = "members" cat.selMember = "Alice Durand" cat:Refresh() end)
+    try("catalogue, vue Artisans", function() cat.mode = "members" cat:Refresh() end)
+    try("catalogue, page d'un artisan", function()
+        cat.OpenArtisan("Alice Durand") 
+        check(cat.artisan == "Alice Durand" and cat.aprof == 197, "page d'artisan ouverte sur la Couture")
+        cat.collapsed[197] = { [11] = true } cat:Refresh() cat.collapsed = {}
+        cat.cat = 20 cat:Refresh() cat.cat = nil
+        cat.aSel = 2385 cat:Refresh() cat:Repaint()
+        cat.CloseArtisan()
+        check(cat.artisan == nil, "retour à la liste des artisans")
+    end)
+    try("catalogue, recherche de recette dans les artisans", function()
+        cat.prof = 197 cat.search:SetText("robe") cat:Refresh()
+        cat.OpenArtisan("Alice Durand", 1)
+        check(cat.search:GetText() == "robe" and cat.aSel == 2385, "la recherche suit sur la page de l'artisan (seul résultat choisi)")
+        cat.CloseArtisan()
+        check(cat.prof == 197 and cat.search:GetText() == "robe", "retour : filtre et recherche retrouvés")
+        cat.search:SetText("") cat.prof = nil cat:Refresh()
+    end)
     try("catalogue, Couture rangée par catégorie", function()
         cat.mode = "items" cat.prof = 197 cat.cat = nil cat:Refresh()
         cat.collapsed[197] = { [11] = true } cat:Refresh()
@@ -592,7 +637,9 @@ local function UISmoke(c)
     try("catalogue, fiche de récolte", function() cat.mode = "items" cat.prof = 182 cat:Refresh() cat.selRid = ns.Data.GatherRid(785) cat:Refresh() cat.prof = nil end)
     try("panneau de commande, récolte", function() ns.Composer.Open(ns.Data.GatherRid(785), "Hélène Verte") ns.Composer.Refresh() end)
     try("catalogue, fiche crochetage", function() cat.mode = "items" cat.selRid = ns.Data.LOCK_RID cat:Refresh() cat:Repaint() end)
-    try("catalogue, voleur en vue Artisans", function() cat.mode = "members" cat.selMember = "Rémi Lame" cat:Refresh() end)
+    try("catalogue, voleur en vue Artisans", function() cat.mode = "members" cat.OpenArtisan("Rémi Lame") cat.CloseArtisan() end)
+    try("option emblème", function() ns.db.settings.brand = false ns.Fire("GUILD_READY") ns.UI.Show("profs") ns.db.settings.brand = nil end)
+    try("diagnostic du client", function() ns.Diag() env.SlashCmdList.COMPTOIRDEGUILDE("diag") end)
     try("chuchoter à un voleur", function() env.ChatFrame_SendTell = function(n) whispered = n end cat.Act(ns.Data.LOCK_RID, "Rémi Lame") end)
     check(whispered == "Rémi Lame", "le bouton Chuchoter vise le nom complet du voleur")
     try("catalogue, mise à jour légère", function() cat:Repaint() end)

@@ -10,8 +10,9 @@ vérifie et envoie. L'artisan suit ses commandes dans une liste claire et prépa
 
 ## Fonctionnalités
 
-- **Catalogue** : recherche d'objets insensible aux accents, filtres par métier, vue par objet ou par artisan,
-  composants avec la quantité déjà en sacs, artisans en ligne en premier.
+- **Catalogue** : recherche d'objets insensible aux accents, filtres par métier, catégories du jeu, vue par objet ou
+  par artisan (page de chaque artisan par catégorie, recherche de recettes parmi les artisans), composants avec la
+  quantité déjà en sacs, artisans en ligne en premier.
 - **Commandes** : quantité, composants à joindre, argent, note ; brouillon si l'on n'est pas à une boîte aux lettres.
 - **Boîte aux lettres** : panneau qui remplit le courrier, scinde les piles pour la quantité exacte et répartit sur
   plusieurs courriers au-delà de 12 pièces jointes.
@@ -39,11 +40,14 @@ Mode d'emploi et commandes : [`ComptoirDeGuilde/README.md`](ComptoirDeGuilde/REA
 - Les personnages s'appellent **« Prénom Nom »** ; `UnitName` ne renvoie que le prénom. Le nom complet, nécessaire
   pour le courrier, est retrouvé dans la liste de guilde grâce au GUID du joueur.
 - Le nom du royaume n'est pas lisible par l'API : les noms sont comparés sans royaume.
+- L'onglet Compétences (armes, langues, crochetage…) est exposé par `C_SkillInfo` (`GetSkillLineInfoByID`,
+  `GetSkillLineInfo`, `GetNumSkillLines`) ; l'ancien `GetSkillLineInfo` global n'existe plus.
 
 ## Apparence propre à une guilde
 
 L'apparence est neutre par défaut. Les membres du Havre des Cimes voient l'emblème de leur guilde en filigrane et sur
-le bouton de la minicarte (table `BRANDS` dans [`Core.lua`](ComptoirDeGuilde/Core.lua)).
+le bouton de la minicarte (table `BRANDS` dans [`Core.lua`](ComptoirDeGuilde/Core.lua)), et peuvent le masquer
+dans Mes métiers (case « Emblème de la guilde »).
 
 ## Développement
 

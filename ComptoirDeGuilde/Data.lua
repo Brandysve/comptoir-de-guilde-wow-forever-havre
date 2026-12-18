@@ -419,7 +419,8 @@ function Data.Index()
                         index.byRecipe[rid] = e
                         index.list[#index.list + 1] = e
                     end
-                    e.crafters[#e.crafters + 1] = { name = name, skill = prof.s, max = prof.m, prof = k, e = prof.e }
+                    local known = Data.HasSkill(prof)
+                    e.crafters[#e.crafters + 1] = { name = name, skill = known and prof.s or nil, max = known and prof.m or nil, prof = k }
                 end
             end
         end
@@ -548,10 +549,22 @@ function Data.GroupByCategory(items, k, collapsed, onlyCat)
     return out
 end
 
--- « 175 / 300 », ou « ~150 / 300 (estimé) » quand le jeu ne donne pas le chiffre
+-- « 175 / 300 ». Sans chiffre lu dans le jeu (ou ancienne valeur estimée d'une version
+-- précédente, champ e) : « Sait crocheter » pour le crochetage, rien d'inventé.
+-- Accepte un profil publié (s, m) ou une ligne d'artisan (skill, max).
+local function SkillOf(prof)
+    if not prof or prof.e then return nil end
+    local s, m = prof.s or prof.skill, prof.m or prof.max
+    if type(s) == "number" and type(m) == "number" and m > 0 then return s, m end
+    return nil
+end
+function Data.HasSkill(prof) return SkillOf(prof) ~= nil end
 function Data.SkillText(prof)
-    if prof.e then return (L["~%d / %d (estimé)"]):format(prof.s or 0, prof.m or 0) end
-    return ("%d / %d"):format(prof.s or 0, prof.m or 0)
+    local s, m = SkillOf(prof)
+    if not s then
+        return prof and prof.prof == Data.LOCK and L["Sait crocheter"] or L["niveau inconnu"]
+    end
+    return ("%d / %d"):format(s, m)
 end
 
 -- Nom du métier dans la langue de notre client (le nom publié par un artisan peut être dans la sienne)
@@ -623,21 +636,30 @@ local function Matches(query, text)
     return query == "" or (text and ns.Fold(text):find(query, 1, true) ~= nil)
 end
 
--- Vue « Objets » : recettes correspondant à la recherche
-function Data.SearchRecipes(query, profFilter)
+-- Vue « Objets » : recettes correspondant à la recherche.
+-- crafter (facultatif) : seulement les recettes de cet artisan, et la recherche ne porte que sur le nom des recettes.
+function Data.SearchRecipes(query, profFilter, crafter)
     query = ns.Fold(ns.Trim(query or ""))
     local out = {}
     for _, e in ipairs(Data.Index().list) do
         if not profFilter or e.prof == profFilter then
-            local name = Data.RecipeName(e.rid)
-            local hit = Matches(query, name)
-            if not hit and query ~= "" then
+            local mine = not crafter
+            if crafter then
                 for _, c in ipairs(e.crafters) do
-                    if Matches(query, ns.Short(c.name)) then hit = true break end
+                    if c.name == crafter then mine = true break end
                 end
             end
-            if hit then
-                out[#out + 1] = { rid = e.rid, prof = e.prof, entry = e, name = name, online = OnlineCount(e.crafters) }
+            if mine then
+                local name = Data.RecipeName(e.rid)
+                local hit = Matches(query, name)
+                if not hit and query ~= "" and not crafter then
+                    for _, c in ipairs(e.crafters) do
+                        if Matches(query, ns.Short(c.name)) then hit = true break end
+                    end
+                end
+                if hit then
+                    out[#out + 1] = { rid = e.rid, prof = e.prof, entry = e, name = name, online = OnlineCount(e.crafters) }
+                end
             end
         end
     end
@@ -649,28 +671,60 @@ function Data.SearchRecipes(query, profFilter)
     return out
 end
 
--- Vue « Artisans » : membres ayant au moins un métier publié
-function Data.SearchMembers(query, profFilter)
+-- Nombre de recettes dont le nom correspond à la recherche, par artisan : { [nom] = n }
+function Data.RecipeMatchesByCrafter(query, profFilter)
     query = ns.Fold(ns.Trim(query or ""))
+    local counts = {}
+    if query == "" then return counts end
+    for _, e in ipairs(Data.Index().list) do
+        if (not profFilter or e.prof == profFilter) and Matches(query, Data.RecipeName(e.rid)) then
+            for _, c in ipairs(e.crafters) do counts[c.name] = (counts[c.name] or 0) + 1 end
+        end
+    end
+    return counts
+end
+
+-- Vue « Artisans » : membres ayant au moins un métier publié.
+-- La recherche porte sur le nom du membre, le nom du métier et le nom de ses recettes ;
+-- matches = nombre de recettes correspondantes (affiché sous le nom).
+function Data.SearchMembers(query, profFilter)
+    local folded = ns.Fold(ns.Trim(query or ""))
     local out = {}
     if not ns.G then return out end
+    local recipeHits = Data.RecipeMatchesByCrafter(folded, profFilter)
     for name, p in pairs(ns.G.profiles) do
         if type(p.p) == "table" and Data.InGuild(name) then
             local has = not profFilter or p.p[profFilter] ~= nil
             if has and next(p.p) then
-                local hit = Matches(query, ns.Short(name))
+                local hit = Matches(folded, ns.Short(name))
                 if not hit then
                     for k, prof in pairs(p.p) do
-                        if (not profFilter or k == profFilter) and (Matches(query, Data.ProfName(k)) or Matches(query, prof.n)) then hit = true break end
+                        if (not profFilter or k == profFilter) and (Matches(folded, Data.ProfName(k)) or Matches(folded, prof.n)) then hit = true break end
                     end
                 end
-                if hit then out[#out + 1] = { name = name, profile = p } end
+                local matches = recipeHits[name]
+                if hit or matches then out[#out + 1] = { name = name, profile = p, matches = matches } end
             end
         end
     end
     table.sort(out, function(a, b)
         local oa, ob = Data.IsOnline(a.name), Data.IsOnline(b.name)
         if oa ~= ob then return oa end
+        return a.name < b.name
+    end)
+    return out
+end
+
+-- Métiers d'un membre, dans l'ordre habituel
+function Data.MemberProfs(name)
+    local p = ns.G and ns.G.profiles[name]
+    local out = {}
+    if not p or type(p.p) ~= "table" then return out end
+    for k in pairs(p.p) do out[#out + 1] = { key = k, name = Data.ProfName(k) } end
+    table.sort(out, function(a, b)
+        local oa = Data.PROF[a.key] and Data.PROF[a.key].order or 99
+        local ob = Data.PROF[b.key] and Data.PROF[b.key].order or 99
+        if oa ~= ob then return oa < ob end
         return a.name < b.name
     end)
     return out
@@ -747,7 +801,7 @@ function Data.MemberRecipes(name, query, profFilter)
             if #rows > 0 then
                 local nRec = 0
                 for _, r in ipairs(rows) do if r.kind == "recipe" then nRec = nRec + 1 end end
-                local detail = (k == Data.LOCK) and Data.SkillText(prof) or (L["%d / %d · %d recettes"]):format(prof.s or 0, prof.m or 0, nRec)
+                local detail = (k == Data.LOCK) and Data.SkillText({ s = prof.s, m = prof.m, e = prof.e, prof = k }) or (L["%d / %d · %d recettes"]):format(prof.s or 0, prof.m or 0, nRec)
                 out[#out + 1] = { kind = "header", prof = k, text = ("%s  |cff9d9d9d%s|r"):format(Data.ProfName(k), detail) }
                 for _, r in ipairs(rows) do out[#out + 1] = r end
             end

@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 local L = ns.L
 
-ns.VERSION = "0.1.17"
+ns.VERSION = "0.2.0"
 ns.PROTOCOL = "1"
 
 ---------------------------------------------------------------------------
@@ -338,9 +338,15 @@ local BRANDS = {
 }
 ns.NEUTRAL_ICON = "Interface\\Icons\\INV_Crate_01"
 
+-- La guilde a-t-elle un emblème fourni avec l'addon ?
+function ns.BrandAvailable()
+    return (ns.guildName and BRANDS[ns.Fold(ns.guildName)]) and true or false
+end
+
+-- Emblème à afficher (filigrane, minicarte), ou nil : pas d'emblème, ou masqué par le joueur
 function ns.Brand()
     local b = ns.guildName and BRANDS[ns.Fold(ns.guildName)]
-    if not b then return nil end
+    if not b or (ns.db and ns.db.settings.brand == false) then return nil end
     return {
         logo = "Interface\\AddOns\\" .. ADDON .. "\\Media\\" .. b.logo,
         minimap = "Interface\\AddOns\\" .. ADDON .. "\\Media\\" .. b.minimap,
@@ -398,6 +404,9 @@ SlashCmdList.COMPTOIRDEGUILDE = function(msg)
         ns.Debug()
         if ns.Journal then ns.Journal.Show() end
         ns.Print(L["Diagnostic écrit dans le journal."])
+    elseif msg == "diag" then
+        ns.Diag()
+        if ns.Journal then ns.Journal.Show() end
     elseif msg == "journal" or msg == "log" then
         if ns.Journal then ns.Journal.Toggle() end
     elseif msg == "verbeux" or msg == "verbose" then
@@ -447,6 +456,57 @@ function ComptoirDeGuilde_OnCompartmentLeave()
     GameTooltip:Hide()
 end
 
+-- Diagnostic du client : fonctions du jeu disponibles et compétences lues (onglet Compétences),
+-- écrit dans le journal pour être copié. Sert à adapter l'addon à WoW Forever sans /run.
+local function Has(path)
+    local t = _G
+    for part in path:gmatch("[^%.]+") do
+        if type(t) ~= "table" then return false end
+        t = t[part]
+    end
+    return t ~= nil
+end
+
+function ns.Diag()
+    ns.Info((L["— diagnostic du client · Comptoir %s —"]):format(ns.VERSION))
+    if GetBuildInfo then
+        local version, build, _, iface = GetBuildInfo()
+        ns.Info((L["client : %s (%s) · interface %s · langue %s"]):format(tostring(version), tostring(build), tostring(iface), tostring(ns.LOCALE)))
+    end
+    ns.Info((L["personnage : %s · classe %s · niveau %s"]):format(tostring(ns.me), tostring(ns.myClass), tostring(UnitLevel and UnitLevel("player"))))
+    local apis = { "C_SkillInfo", "C_SkillInfo.GetSkillLineInfoByID", "C_SkillInfo.GetNumSkillLines", "C_SkillInfo.GetSkillLineInfo",
+        "GetSkillLineInfo", "GetNumSkillLines", "C_TradeSkillUI.GetCategories", "C_TradeSkillUI.GetProfessionInfoBySkillLineID",
+        "GetProfessions", "SkillsFrame" }
+    local yes, no = {}, {}
+    for _, a in ipairs(apis) do
+        if Has(a) then yes[#yes + 1] = a else no[#no + 1] = a end
+    end
+    ns.Info((L["présent : %s"]):format(#yes > 0 and table.concat(yes, ", ") or "-"))
+    ns.Info((L["absent : %s"]):format(#no > 0 and table.concat(no, ", ") or "-"))
+    local api = C_SkillInfo
+    if api and api.GetNumSkillLines and api.GetSkillLineInfo then
+        local ok, n = pcall(api.GetNumSkillLines)
+        n = ok and tonumber(n) or 0
+        ns.Info((L["compétences (onglet Compétences) : %d lignes"]):format(n))
+        for i = 1, n do
+            local ok2, info = pcall(api.GetSkillLineInfo, i)
+            if ok2 and type(info) == "table" then
+                if info.isHeader then
+                    ns.Info(("  [%s]"):format(tostring(info.name)))
+                else
+                    ns.Info(("    %s · %s / %s · id %s"):format(tostring(info.name), tostring(info.rank), tostring(info.maxRank), tostring(info.skillID)))
+                end
+            end
+        end
+    end
+    if ns.Scanner then
+        local lp = ns.Scanner.Lockpicking()
+        ns.Info(lp and lp.skill and (L["crochetage : %d / %d (source : %s)"]):format(lp.skill, lp.max, lp.source)
+            or lp and L["crochetage : sort connu, niveau non fourni par le jeu"]
+            or (L["crochetage : aucun (classe %s)"]):format(tostring(ns.myClass)))
+    end
+end
+
 -- Diagnostic : ce que l'addon a en mémoire pour cette guilde
 function ns.Debug()
     ns.Info((L["version %s · personnage %s · guilde %s"]):format(ns.VERSION, tostring(ns.me), tostring(ns.guildKey)))
@@ -474,7 +534,8 @@ function ns.Debug()
         table.concat(ns.Data.rawSample or {}, ", "), tostring(ns.Roster[ns.me] ~= nil), tostring(UnitName("player"))))
     if ns.Scanner then
         local lp = ns.Scanner.Lockpicking()
-        ns.Info(lp and (L["crochetage : %d / %d (source : %s)"]):format(lp.skill, lp.max, lp.source)
+        ns.Info(lp and lp.skill and (L["crochetage : %d / %d (source : %s)"]):format(lp.skill, lp.max, lp.source)
+            or lp and L["crochetage : sort connu, niveau non fourni par le jeu"]
             or (L["crochetage : aucun (classe %s)"]):format(tostring(ns.myClass)))
     end
     local idx = ns.Data.Index()
