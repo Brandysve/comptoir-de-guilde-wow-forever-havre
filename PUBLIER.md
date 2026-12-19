@@ -53,7 +53,7 @@ Dans le projet, onglet **Files**, **Upload File** :
 - **Catalog**: search any item your guild can craft, filter by profession, see the materials (and how many you already have) and the crafters who know the recipe, online ones first.
 - **Order by mail**: pick a crafter, choose the quantity, the materials and money to attach, add a note. At a mailbox, the addon fills in the mail for you; you just check and send.
 - **Track your orders**: Sent, Accepted, Delivered, Completed. Crafters accept or decline, then prepare the delivery in one click.
-- **Rogues**: see who can pick your lockboxes (with their lockpicking skill) and whisper them in one click. Poisons can be ordered like any recipe.
+- **Rogues**: see who can pick your lockboxes (with their lockpicking skill) and whisper them in one click.
 - **Works while people are offline**: recipes and orders are shared between members who have the addon, so you can see an offline member's recipes, and crafters get the orders placed while they were away.
 - **Quiet**: the minimap button pulses when an order needs you; technical messages go to a log (`/comptoir journal`), never to the guild's chat.
 - **English and French**: follows your game language, and both can order from each other.

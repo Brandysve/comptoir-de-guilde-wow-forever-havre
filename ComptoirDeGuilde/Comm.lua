@@ -147,6 +147,7 @@ local function Jitter(a, b) return a + math.random() * (b - a) end
 function Sync.SendProfile(name, prio)
     local p = ns.G and ns.G.profiles[name]
     if not p then return end
+    ns.Data.StripUnshared(p.p)
     Comm.Send("P", { n = name, v = p.v, c = p.c, p = p.p }, prio or 2)
 end
 
@@ -157,6 +158,7 @@ Comm.Handle("P", function(d, sender)
     if d.n == ns.me then return end
     local cur = ns.G.profiles[d.n]
     if cur and cur.v >= d.v then return end
+    ns.Data.StripUnshared(d.p)   -- Poisons envoyés par une version plus ancienne : ignorés
     ns.G.profiles[d.n] = { v = d.v, c = d.c, p = d.p, seen = ns.Now() }
     ns.Data.Invalidate()
     ns.Changed("DATA_CHANGED")

@@ -1,5 +1,11 @@
 # Historique des versions
 
+## 0.2.2
+- Les Poisons ne sont plus partagés avec la guilde : ils n'apparaissent plus dans le catalogue, la vue Artisans
+  ni l'onglet Mes métiers. Le crochetage reste partagé comme avant.
+- Les Poisons déjà enregistrés sont effacés au chargement ; un voleur qui passe en 0.2.2 republie son profil sans eux.
+- Les profils envoyés par des membres encore en 0.2.1 sont acceptés, mais leurs Poisons sont ignorés.
+
 ## 0.2.1
 - Correction : erreur à la connexion « Cannot set tex coords when texture has mask » (icône de la minicarte, apparue en 0.2.0
   avec l'option Emblème de la guilde). Le masque rond est retiré le temps de changer l'icône, puis remis.

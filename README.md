@@ -18,7 +18,7 @@ vérifie et envoie. L'artisan suit ses commandes dans une liste claire et prépa
   plusieurs courriers au-delà de 12 pièces jointes.
 - **Suivi** : Envoyée → Acceptée → Livrée → Terminée, côté client et côté artisan.
 - **Récolte** : commandes d'herbes, de minerais, de pierres, de cuirs et de peaux aux récolteurs, selon leur compétence.
-- **Voleurs** : qui peut crocheter les coffres (avec sa compétence) et Poisons commandables comme un métier.
+- **Voleurs** : qui peut crocheter les coffres (avec sa compétence).
 - **Synchronisation entre membres** par messages d'addon : chacun garde une copie de la guilde et la repartage,
   ce qui rend visibles les recettes des membres hors ligne.
 - **Discret** : le bouton de la minicarte pulse en cas de nouveauté ; les informations techniques vont dans un
@@ -69,7 +69,7 @@ Google Doc.
 
 Guild professions addon for **WoW Forever**, made by the guild *Le Havre des Cimes* and usable by any guild, in English
 or French. Browse who can craft what in your guild, order from a crafter by mail (the addon fills in recipient,
-materials, money and message), and track orders from both sides. Rogues show their lockpicking skill and poisons.
+materials, money and message), and track orders from both sides. Rogues show their lockpicking skill.
 Data syncs between members through addon messages, so offline members' recipes stay visible.
 
 ## Historique

@@ -25,12 +25,26 @@ Data.PROF = {
     [182] = { icon = "Interface\\Icons\\Trade_Herbalism", order = 13 },
     [393] = { icon = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", order = 14 },
     [633] = { icon = "Interface\\Icons\\Spell_Nature_MoonKey", order = 15 },
-    [40]  = { icon = "Interface\\Icons\\Trade_BrewPoison", order = 16 },
 }
 
 -- Compétences de classe (voleur) : absentes de la liste des métiers du jeu,
 -- elles ne doivent pas être retirées du profil au nettoyage de connexion.
-Data.CLASS_SKILLS = { [40] = true, [633] = true }
+Data.CLASS_SKILLS = { [633] = true }
+
+-- Compétences jamais partagées avec la guilde (0.2.2) : les Poisons ne servent qu'au voleur
+-- lui-même. Elles ne sont ni publiées, ni gardées si un membre d'une version plus ancienne les envoie.
+Data.NOT_SHARED = { [40] = true }
+
+-- Retire d'une table de métiers { [skillLine] = … } les compétences non partagées.
+-- Renvoie true si quelque chose a été retiré.
+function Data.StripUnshared(profs)
+    if type(profs) ~= "table" then return false end
+    local changed = false
+    for k in pairs(Data.NOT_SHARED) do
+        if profs[k] ~= nil then profs[k] = nil changed = true end
+    end
+    return changed
+end
 
 -- Crochetage (voleurs) : pas de recettes. Il apparaît dans le catalogue comme une entrée
 -- spéciale « Ouvrir un coffre », d'identifiant négatif pour ne jamais être pris pour une recette.

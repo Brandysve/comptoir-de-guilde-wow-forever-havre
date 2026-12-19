@@ -13,7 +13,7 @@ function Scanner.MyProfessions()
         local idx = list[i]
         if idx then
             local name, icon, rank, maxRank, _, _, skillLine = GetProfessionInfo(idx)
-            if skillLine then
+            if skillLine and not ns.Data.NOT_SHARED[skillLine] then
                 out[skillLine] = { name = name, icon = icon, skill = rank or 0, max = maxRank or 0 }
             end
         end
@@ -77,7 +77,7 @@ function Scanner.Scan()
             if inf.name == base.professionName then key, info = sk, inf break end
         end
     end
-    if not key then return end
+    if not key or ns.Data.NOT_SHARED[key] then return end   -- Poisons : jamais publiés
 
     local ids = C_TradeSkillUI.GetAllRecipeIDs() or {}
     local learned, catOf, gamePos = {}, {}, {}

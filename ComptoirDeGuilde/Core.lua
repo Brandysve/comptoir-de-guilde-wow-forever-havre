@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 local L = ns.L
 
-ns.VERSION = "0.2.1"
+ns.VERSION = "0.2.2"
 ns.PROTOCOL = "1"
 
 ---------------------------------------------------------------------------
@@ -322,6 +322,12 @@ function ns.LoadGuild()
     G.profiles = G.profiles or {}
     G.orders = G.orders or {}
     G.lastSync = G.lastSync or 0
+    -- 0.2.2 : les Poisons ne sont plus partagés. On les retire des profils déjà enregistrés ;
+    -- pour son propre profil, une nouvelle version est publiée afin que les autres l'oublient aussi.
+    local me = ns.me and G.profiles[ns.me]
+    for name, p in pairs(G.profiles) do
+        if ns.Data.StripUnshared(p.p) and p == me then p.v = ns.Now() end
+    end
     ns.G = G
     ns.guildKey = key
     ns.guildName = gname

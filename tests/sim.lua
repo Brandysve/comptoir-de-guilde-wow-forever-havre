@@ -1,5 +1,6 @@
 -- Banc d'essai hors jeu : plusieurs clients simulés qui s'échangent des messages d'addon.
 local ADDON_DIR = arg[1] or "ComptoirDeGuilde"
+local OLD_DIR = arg[2]   -- facultatif : version précédente, pour simuler un membre pas encore à jour
 local FILES = { "Locales/Locales.lua", "Locales/enUS.lua", "Core.lua", "Serialize.lua", "Comm.lua", "Data.lua", "Scanner.lua", "Orders.lua", "Mail.lua" }
 
 local fails, passes = 0, 0
@@ -130,7 +131,7 @@ local function newClient(short, opts)
         IsTradeSkillReady = function() return true end,
         IsTradeSkillLinked = function() return false end,
         IsTradeSkillGuild = function() return false end,
-        GetBaseProfessionInfo = function() return { professionID = 197, professionName = "Couture" } end,
+        GetBaseProfessionInfo = function() local pr = opts.prof or { 197, "Couture" } return { professionID = pr[1], professionName = pr[2] } end,
         GetAllRecipeIDs = function() local t = {} for id in pairs(recipes) do t[#t + 1] = id end return t end,
         GetRecipeInfo = function(id) return recipes[id] and { learned = true, categoryID = recipes[id].cat } or nil end,
         -- catégories du jeu : 10 « Armure » contient 11 « Robes » ; 20 « Tissu » (renvoyées en plusieurs valeurs)
@@ -165,13 +166,14 @@ local function newClient(short, opts)
     env.IsPlayerSpell = function(id) return opts.class == "ROGUE" and id == 1804 end
     env.GetProfessionInfo = function()
         if opts.gather then return opts.gather.name, 136246, opts.gather.skill, 300, 0, 0, opts.gather.line end
+        if opts.prof then return opts.prof[2], 136249, 150, 300, 0, 0, opts.prof[1] end
         return "Couture", 136249, 150, 300, 0, 0, 197
     end
 
     env.AtelierDeGuildeDB = opts.db
     local ns = {}
     for _, file in ipairs(FILES) do
-        local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
+        local chunk = assert(loadfile((opts.dir or ADDON_DIR) .. "/" .. file))
         setfenv(chunk, env)
         chunk("ComptoirDeGuilde", ns)
     end
@@ -427,19 +429,18 @@ check(#mr == 2 and mr[2].rid == bob.ns.Data.LOCK_RID, "vue Artisans : le voleur 
 check(bob.ns.Data.ProfIcon(633):find("MoonKey") ~= nil, "icône du crochetage")
 check(alice.ns.G.profiles["Alice Durand"].p[633] == nil, "pas de crochetage pour une prêtresse")
 
--- Poisons : publiés par le scan, conservés au nettoyage de connexion
+-- Nettoyage de connexion : le Crochetage reste, les Poisons (plus partagés depuis 0.2.2) partent
 -- (sur Alice, qui a un vrai métier : sinon le nettoyage ne s'exécute pas)
 local ap2 = alice.ns.G.profiles["Alice Durand"]
 ap2.p[40] = { n = "Poisons", s = 230, m = 300, r = "1" }
 ap2.p[633] = { n = "Crochetage", s = 100, m = 300, r = "" }
 ap2.p[164] = { n = "Forge", s = 10, m = 75, r = "1" }   -- métier abandonné : doit partir
 alice.ns.Scanner.Prune()
-check(ap2.p[40] ~= nil, "les Poisons restent dans le profil après le nettoyage")
+check(ap2.p[40] == nil, "les Poisons sont retirés du profil au nettoyage")
 check(ap2.p[633] ~= nil, "le Crochetage reste dans le profil après le nettoyage")
 check(ap2.p[164] == nil, "un métier abandonné est bien retiré au nettoyage")
 check(ap2.p[197] ~= nil, "le métier actuel (Couture) est conservé")
 ap2.p[40], ap2.p[633] = nil, nil
-check(bob.ns.Data.ProfIcon(40):find("BrewPoison") ~= nil, "icône des Poisons")
 
 -- Icônes de métier : celle du jeu en priorité, puis le tableau (Pêche, Dépeçage), jamais le point d'interrogation
 check(bob.ns.Data.ProfIcon(197) == 136249, "icône de Couture fournie par le jeu via le profil")
@@ -683,6 +684,47 @@ whispered = nil
 UISmoke(bob)
 UISmoke(una)
 UISmoke(alice2)
+
+---------------------------------------------------------------------------
+-- 3. Poisons (0.2.2) : jamais partagés avec la guilde
+---------------------------------------------------------------------------
+local POISONS = { [8681] = { name = "Poison instantané", out = 6947, reag = { { 2928, 1 }, { 3371, 1 } } } }
+local dan = newClient("Dan", { recipes = POISONS, class = "ROGUE", prof = { 40, "Poisons" } })
+dan.login(); advance(20)
+dan.fire("TRADE_SKILL_SHOW"); advance(30)
+local dp = dan.ns.G.profiles[dan.ns.me]
+check(not (dp and dp.p[40]), "les Poisons ne sont pas publiés par le voleur")
+check(dan.ns.Scanner.MyProfessions()[40] == nil, "les Poisons n'apparaissent pas dans Mes métiers")
+local bd = bob.ns.G.profiles[dan.ns.me]
+check(not (bd and bd.p[40]), "Bob ne reçoit pas les Poisons de Dan")
+if OLD_DIR then
+    -- Eve, voleuse encore en version précédente, publie ses Poisons
+    local eve = newClient("Eve", { recipes = POISONS, class = "ROGUE", prof = { 40, "Poisons" }, dir = OLD_DIR })
+    eve.login(); advance(20)
+    eve.fire("TRADE_SKILL_SHOW"); advance(30)
+    local ep = eve.ns.G.profiles[eve.ns.me]
+    check(ep and ep.p[40] ~= nil, "(contrôle) l'ancienne version publiait bien les Poisons")
+    local be = bob.ns.G.profiles[eve.ns.me]
+    check(be ~= nil and be.p[40] == nil, "profil reçu d'une ancienne version : Poisons ignorés")
+    -- Bob avait déjà enregistré des Poisons avant la mise à jour : nettoyés au chargement
+    local bobDB = bob.env.AtelierDeGuildeDB
+    for _, G in pairs(bobDB.guilds) do
+        G.profiles["Vieux Voleur"] = { v = 5, c = "ROGUE", p = { [40] = { n = "Poisons", s = 1, m = 300, r = "1" } } }
+    end
+    -- Eve met à jour l'addon : son profil perd les Poisons et repart avec une version plus récente
+    local oldV = ep and ep.v or 0
+    eve.online = false
+    local eve2 = newClient("Eve", { recipes = POISONS, class = "ROGUE", prof = { 40, "Poisons" }, db = eve.env.AtelierDeGuildeDB })
+    advance(5)
+    eve2.login(); advance(30)
+    local e2 = eve2.ns.G.profiles[eve2.ns.me]
+    check(e2 and e2.p[40] == nil and e2.v > oldV, "après mise à jour, ses Poisons sont retirés et le profil republié")
+    bob.online = false
+    local bob2 = newClient("Bob", { bags = { [2996] = 6, [2320] = 2 }, db = bobDB })
+    bob2.login(); advance(30)
+    local vv = bob2.ns.G.profiles["Vieux Voleur"]
+    check(vv and vv.p[40] == nil, "Poisons déjà enregistrés retirés au chargement")
+end
 
 local before = #bob.prints
 bob.ns.Debug()
