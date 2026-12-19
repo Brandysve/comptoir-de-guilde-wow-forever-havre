@@ -542,6 +542,12 @@ local function UISmoke(c)
         getmetatable(m).__call = function(_, obj, ...)
             if RET[key] then return RET[key](obj) end
             if key == "SetText" and type(obj) == "table" then rawset(obj, "_text", (...)) end
+            -- comme le jeu : pas de SetTexCoord sur une texture masquée
+            if (key == "SetMask" or key == "AddMaskTexture") and type(obj) == "table" then rawset(obj, "_masked", true) end
+            if key == "RemoveMaskTexture" and type(obj) == "table" then rawset(obj, "_masked", nil) end
+            if key == "SetTexCoord" and type(obj) == "table" and rawget(obj, "_masked") then
+                error("Texture:SetTextCoord(): Cannot set tex coords when texture has mask.")
+            end
             if key == "SetDataProvider" and obj.view then
                 obj.rows = {}
                 for _, item in ipairs(...) do

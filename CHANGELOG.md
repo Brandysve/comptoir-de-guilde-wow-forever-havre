@@ -1,5 +1,9 @@
 # Historique des versions
 
+## 0.2.1
+- Correction : erreur à la connexion « Cannot set tex coords when texture has mask » (icône de la minicarte, apparue en 0.2.0
+  avec l'option Emblème de la guilde). Le masque rond est retiré le temps de changer l'icône, puis remis.
+
 ## 0.2.0
 - Vue Artisans : cliquer sur un artisan ouvre sa page, construite comme la vue Objets avec un filtre de métier :
   menu des catégories, catégories repliables, fiche de la recette à droite (l'artisan en tête des artisans) et bouton Commander.

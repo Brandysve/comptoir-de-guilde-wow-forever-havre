@@ -47,10 +47,17 @@ local function Build()
     -- Découpée en rond sous l'anneau doré.
     local icon = btn:CreateTexture(nil, "ARTWORK")
     btn.icon = icon
-    M.ApplyBrand()
     icon:SetSize(20, 20)
     icon:SetPoint("TOPLEFT", 6, -5)
-    if icon.SetMask then icon:SetMask("Interface\\CharacterFrame\\TempPortraitAlphaMask") end
+    -- Masque rond : objet MaskTexture, qu'on peut retirer le temps de changer les coordonnées
+    -- (le jeu refuse SetTexCoord sur une texture masquée)
+    if btn.CreateMaskTexture and icon.AddMaskTexture then
+        local mask = btn:CreateMaskTexture()
+        mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(icon)
+        btn.mask = mask
+    end
+    M.ApplyBrand()
     local border = btn:CreateTexture(nil, "OVERLAY")
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
     border:SetSize(53, 53)
@@ -118,8 +125,11 @@ end
 function M.ApplyBrand()
     if not btn or not btn.icon then return end
     local brand = ns.Brand()
-    btn.icon:SetTexture(brand and brand.minimap or ns.NEUTRAL_ICON)
-    if brand then btn.icon:SetTexCoord(0, 1, 0, 1) else btn.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    local icon = btn.icon
+    if btn.mask then icon:RemoveMaskTexture(btn.mask) end
+    icon:SetTexture(brand and brand.minimap or ns.NEUTRAL_ICON)
+    if brand then icon:SetTexCoord(0, 1, 0, 1) else icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    if btn.mask then icon:AddMaskTexture(btn.mask) end
 end
 
 function M.Update()
