@@ -1,7 +1,8 @@
 -- Banc d'essai hors jeu : plusieurs clients simulés qui s'échangent des messages d'addon.
 local ADDON_DIR = arg[1] or "ComptoirDeGuilde"
 local OLD_DIR = arg[2]   -- facultatif : version précédente, pour simuler un membre pas encore à jour
-local FILES = { "Locales/Locales.lua", "Locales/enUS.lua", "Core.lua", "Serialize.lua", "Comm.lua", "Data.lua", "Scanner.lua", "Orders.lua", "Mail.lua" }
+local FILES = { "Locales/Locales.lua", "Locales/enUS.lua", "Core.lua", "Serialize.lua", "Comm.lua", "Data.lua", "Scanner.lua", "Orders.lua", "Mail.lua",
+    "RecipeData.lua", "Recipes.lua" }
 
 local fails, passes = 0, 0
 local function check(cond, msg)
@@ -90,7 +91,7 @@ local function newClient(short, opts)
     env.IsInGuild = function() return true end
     env.GetGuildInfo = function() return opts.guild or "Les Kobolds" end
     env.GetNormalizedRealmName = function() return "" end
-    env.UnitName = function() return short end
+    env.UnitName = function(u) if u == "npc" then return "Fimble Finespindle" end return short end
     env.GetLocale = function() return opts.locale or "frFR" end
     env.UnitClass = function() return "Mage", opts.class or "MAGE" end
     env.Ambiguate = function(n) return (n:gsub("%-.*$", "")) end
@@ -100,7 +101,24 @@ local function newClient(short, opts)
         local first = roster[i]:match("^%S+")
         return roster[i], "", 0, 60, "Mage", "", "", "", true, 0, "MAGE", 0, 0, false, false, 0, "G-" .. first
     end
-    env.UnitGUID = function() return "G-" .. short end
+    env.UnitGUID = function(u) if u == "npc" then return "Creature-0-1-0-1-5127-0000ABCDEF" end return "G-" .. short end
+    env.UnitFactionGroup = function(u) if u == "npc" then return "Alliance" end return opts.faction or "Alliance" end
+    -- Maître de Couture (API classique des maîtres) : opts.trainer = { { nom, type, compétence, coût, sort }, … }
+    if opts.trainer then
+        local T = opts.trainer
+        local filters = { available = 1, unavailable = 0, used = 0 }
+        local function visible() local out = {} for _, t in ipairs(T) do if filters[t[2]] == 1 then out[#out + 1] = t end end return out end
+        env.IsTradeskillTrainer = function() return true end
+        env.GetNumTrainerServices = function() return #visible() end
+        env.GetTrainerServiceInfo = function(i) local t = visible()[i] return t[1], t[2] end
+        env.GetTrainerServiceCost = function(i) return visible()[i][4], visible()[i][6] or false end
+        env.GetTrainerServiceSkillReq = function(i) return "Couture", visible()[i][3], true end
+        env.GetTrainerServiceIcon = function() return 136249 end
+        env.GetTrainerServiceTypeFilter = function(t) return filters[t] == 1 end
+        env.SetTrainerServiceTypeFilter = function(t, v) filters[t] = v end
+        env.C_TooltipInfo = { GetTrainerService = function(i) return { id = visible()[i][5] } end }
+        c.trainerFilters = filters
+    end
     env.C_GuildInfo = { GuildRoster = function() schedule(0.5, function() c.fire("GUILD_ROSTER_UPDATE") end) end }
     env.C_ChatInfo = {
         RegisterAddonMessagePrefix = function() end,
@@ -173,9 +191,13 @@ local function newClient(short, opts)
     env.AtelierDeGuildeDB = opts.db
     local ns = {}
     for _, file in ipairs(FILES) do
-        local chunk = assert(loadfile((opts.dir or ADDON_DIR) .. "/" .. file))
-        setfenv(chunk, env)
-        chunk("ComptoirDeGuilde", ns)
+        local chunk, err = loadfile((opts.dir or ADDON_DIR) .. "/" .. file)
+        -- un fichier absent d'une ancienne version est simplement sauté
+        if chunk or not (opts.dir and tostring(err):find("No such file")) then
+            assert(chunk, err)
+            setfenv(chunk, env)
+            chunk("ComptoirDeGuilde", ns)
+        end
     end
     c.ns, c.env = ns, env
     c.fire = function(event, ...)
@@ -537,6 +559,8 @@ local function UISmoke(c)
         GetText = function(obj) return rawget(obj, "_text") or "" end, GetHeight = function() return 400 end, GetWidth = function() return 300 end,
         IsShown = function() return true end, IsEnabled = function() return true end, GetChecked = function() return false end,
         GetCenter = function() return 0, 0 end, GetEffectiveScale = function() return 1 end, GetName = function() return "Mock" end,
+        GetStringWidth = function() return 80 end, GetFrameLevel = function() return 5 end, GetAlpha = function() return 1 end,
+        GetTop = function() return 500 end, GetBottom = function() return 460 end, GetFrameStrata = function() return "MEDIUM" end,
     }
     local function member(key)
         local m = newMock()
@@ -604,7 +628,7 @@ local function UISmoke(c)
     env.StaticPopup_Show = function() end
     env.ATTACHMENTS_MAX_SEND = 12
     env.GetProfessions = env.GetProfessions
-    for _, file in ipairs({ "UI/Widgets.lua", "UI/MainFrame.lua", "UI/Catalog.lua", "UI/Composer.lua", "UI/OrdersTab.lua", "UI/ProfessionsTab.lua", "UI/MailPanel.lua", "UI/Journal.lua", "UI/Minimap.lua" }) do
+    for _, file in ipairs({ "UI/Widgets.lua", "UI/MainFrame.lua", "UI/Catalog.lua", "UI/Composer.lua", "UI/OrdersTab.lua", "UI/ProfessionsTab.lua", "UI/MailPanel.lua", "UI/Journal.lua", "UI/Minimap.lua", "UI/RecipeBook.lua" }) do
         local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
         setfenv(chunk, env)
         chunk("ComptoirDeGuilde", ns)
@@ -679,6 +703,39 @@ local function UISmoke(c)
     end)
     check(ns.db.ui.minimap.hide == false, "l'option du bouton de minicarte revient à l'état initial")
     try("infobulle du menu des addons", function() env.ComptoirDeGuilde_OnCompartmentEnter(nil, nil) env.ComptoirDeGuilde_OnCompartmentLeave() end)
+    -- Comptoir des recettes : fenêtre seule, trois onglets, fiches ; puis dans la fenêtre des métiers du jeu
+    local RB = ns.RecipeBookUI
+    try("comptoir des recettes, fenêtre seule", function() RB.OpenStandalone() end)
+    for _, tab in ipairs({ "trainer", "recipes", "find" }) do
+        try("comptoir des recettes, onglet " .. tab, function()
+            RB.SetTab(tab)
+            RB.Select()
+        end)
+    end
+    try("comptoir des recettes, métier Couture", function() RB.SetProf(197) RB.SetTab("recipes") RB.Select() end)
+    try("comptoir des recettes, fiche d'objet avec toutes ses sources", function()
+        RB.SetProf(197)
+        for id, r in pairs(ns.RecipeDB.recipe) do
+            if r[1] == 197 and (r.v or r.d or r.q) then RB.Select({ kind = "item", id = id, item = id, k = 197, req = r[2], row = r }) end
+        end
+    end)
+    try("comptoir des recettes, fiches de maître", function()
+        for _, e in ipairs(ns.Book.TrainerNpcs(197)) do RB.Select(e) end
+        RB.Select({ kind = "trainer", id = 3840, k = 197, req = 70, cost = 200, name = "Gants" })
+        RB.Select({ kind = "game", id = 7002, k = 197, name = "Sac", source = "Butin : Gnoll" })
+    end)
+    try("comptoir des recettes, dans la fenêtre des métiers", function()
+        local PF = newMock()
+        rawset(PF, "rightProfessionTabs", { newMock(), newMock() })
+        rawset(PF, "ProfessionsOverviewTab", newMock())
+        env.ProfessionsFrame = PF
+        env.hooksecurefunc = function() end
+        RB.InstallProfessions()
+        check(RB.sideTab ~= nil, "onglet ajouté à la suite des onglets de métier")
+        check(RB.OpenInProfessions(), "le comptoir s'ouvre dans la fenêtre des métiers")
+        RB.CloseInProfessions()
+    end)
+    try("comptoir des recettes, commande /comptoir recettes", function() env.SlashCmdList.COMPTOIRDEGUILDE("recettes") end)
 end
 whispered = nil
 UISmoke(bob)
@@ -724,6 +781,153 @@ if OLD_DIR then
     bob2.login(); advance(30)
     local vv = bob2.ns.G.profiles["Vieux Voleur"]
     check(vv and vv.p[40] == nil, "Poisons déjà enregistrés retirés au chargement")
+end
+
+
+---------------------------------------------------------------------------
+-- 3. Comptoir des recettes (0.3.0)
+---------------------------------------------------------------------------
+do
+    local B = ns.Book
+    check(B.Status(100, 100) == "now" and B.Status(105, 100) == "soon" and B.Status(106, 100) == "later" and B.Status(nil, 100) == "unknown",
+        "statuts : disponible, bientôt (≤ 5 points), pas encore, inconnu")
+    check(B.CraftName("Patron : Bottes en cuir fin") == "Bottes en cuir fin" and B.CraftName("Pattern: Fine Leather Boots") == "Fine Leather Boots"
+        and B.CraftName("Robe") == "Robe", "nom de la recette tiré du nom de l'objet (FR et EN)")
+    -- cohérence de la base générée
+    local DB, nRec, bad = ns.RecipeDB, 0, 0
+    for id, r in pairs(DB.recipe) do
+        nRec = nRec + 1
+        if not (ns.Data.PROF[r[1]] and r[2] >= 1 and r[2] <= 300) then bad = bad + 1 end
+        for _, key in ipairs({ "v", "d" }) do
+            if r[key] then for i = 1, #r[key], 2 do if not DB.npc[r[key][i]] then bad = bad + 1 end end end
+        end
+        for _, q in ipairs(r.q or {}) do if not DB.quest[q] then bad = bad + 1 end end
+        if not (r.v or r.d or r.w or r.q or r.o or r.c) then bad = bad + 1 end
+    end
+    check(nRec > 700 and bad == 0, ("base de recettes cohérente (%d recettes, %d anomalies)"):format(nRec, bad))
+    local nT, badT = 0, 0
+    for k, list in pairs(DB.trainer) do
+        for i = 1, #list, 2 do
+            nT = nT + 1
+            if not DB.npc[list[i]] or list[i + 1] < 1 or list[i + 1] > 4 then badT = badT + 1 end
+        end
+    end
+    check(nT > 200 and badT == 0 and #DB.trainer[197] > 0, "maîtres de métier en base, avec leur rang")
+    check(DB.recipe[2406] and DB.recipe[2406][1] == 165 and DB.recipe[2406][2] == 90 and DB.recipe[2406].w, "Patron : Bottes en cuir fin = Travail du cuir 90, butin aléatoire")
+end
+
+-- Liste « Recettes » d'Alice (Couture 150) : groupes par statut, recette connue repérée par son nom
+do
+    local B = alice.ns.Book
+    alice.env.C_Item.GetItemNameByID = function(id)
+        if id == 999001 then return "Patron : Robe de lin brune" end
+        if id == 999002 then return "Patron : Chemise de soie" end
+        return ITEMS[id]
+    end
+    alice.ns.RecipeDB.recipe[999001] = { 197, 10, 0, 0, 100, v = { 5127, 0 } }
+    alice.ns.RecipeDB.recipe[999002] = { 197, 153, 0, 0, 0, w = { 20, 30, 50 } }
+    local list, info = B.Build(197, { tab = "recipes", hideKnown = false })
+    local groupOf, seen, order = {}, {}, {}
+    local cur
+    for _, d in ipairs(list) do
+        if d.kind == "group" then cur = d.key order[#order + 1] = d.key
+        else groupOf[d.id] = cur seen[#seen + 1] = d end
+    end
+    local okStatus = true
+    for _, d in ipairs(seen) do
+        local g = groupOf[d.id]
+        if g == "now" and d.req > 150 then okStatus = false end
+        if g == "soon" and (d.req <= 150 or d.req > 155) then okStatus = false end
+        if g == "later" and d.req <= 155 then okStatus = false end
+    end
+    check(okStatus and info.skill == 150, "recettes rangées par statut d'après la compétence (150)")
+    check(groupOf[999001] == "known" and groupOf[999002] == "soon", "patron d'une recette connue → Déjà apprises ; 153 → bientôt disponible")
+    check(order[1] == "now" and order[#order] == "known", "ordre des groupes : disponible maintenant d'abord, déjà apprises à la fin")
+    local hidden = B.Build(197, { tab = "recipes", hideKnown = true })
+    local stillThere = false
+    for _, d in ipairs(hidden) do if d.id == 999001 then stillThere = true end end
+    check(not stillThere, "« Masquer les acquis » retire la recette connue")
+    local found = B.Build(197, { tab = "recipes", query = "chemise" })
+    check(#found == 2 and found[2].id == 999002, "recherche dans le comptoir des recettes")
+    local col = B.Build(197, { tab = "recipes", hideKnown = false, collapsed = { now = true } })
+    check(col[1].kind == "group" and col[1].collapsed and col[2].kind == "group", "un groupe de statut se replie")
+    -- Trouver un maître : faction Alliance seulement (et neutres), groupés par rang
+    local tr = B.Build(197, { tab = "find" })
+    local wrong = false
+    for _, d in ipairs(tr) do
+        if d.kind == "npc" then
+            local row = alice.ns.RecipeDB.npc[d.id]
+            if row and row[2] == "H" then wrong = true end
+        end
+    end
+    check(#tr > 2 and tr[1].kind == "group" and not wrong, "Trouver un maître : maîtres de Couture de sa faction, par rang")
+end
+
+-- Visite d'un maître : lecture de sa liste (même ce qu'on ne peut pas encore apprendre), partage avec la guilde
+do
+    local TRAINER = {
+        { "Chemise blanche", "used", 1, 50, 2393 },
+        { "Gants de lin brun", "available", 70, 200, 3840 },
+        { "Pantalon de lin", "unavailable", 155, 400, 12045 },
+        { "Couturier expert", "available", 125, 10000, 3913, true },   -- rang de métier : ignoré
+    }
+    local fred = newClient("Rémi Lame", { recipes = RECIPES, trainer = TRAINER })
+    fred.login(); advance(30)
+    local B = fred.ns.Book
+    fred.fire("TRAINER_SHOW"); advance(3)
+    local book = fred.ns.db.book.trainer[197]
+    check(book and book[2393] and book[3840] and book[12045] and not book[3913], "liste du maître lue en entier, rang de métier ignoré")
+    check(book and book[12045].s == 155 and book[12045].c == 400, "compétence requise et coût enregistrés")
+    check(fred.trainerFilters.unavailable == 0 and fred.trainerFilters.used == 0, "filtres de la fenêtre du maître remis comme avant")
+    check(fred.ns.db.book.npc[5127] and fred.ns.db.book.npc[5127].k == 197, "le maître visité est enregistré pour « Trouver un maître »")
+    local list = B.Build(197, { tab = "trainer", hideKnown = false })
+    local g = {}
+    local cur
+    for _, d in ipairs(list) do if d.kind == "group" then cur = d.key else g[d.id] = cur end end
+    check(g[2393] == "known" and g[3840] == "now" and g[12045] == "soon", "Auprès du maître : apprise, disponible, bientôt")
+    advance(30)
+    local bb = bob.ns.db.book and bob.ns.db.book.trainer[197]
+    check(bb and bb[12045] and bb[12045].s == 155, "Bob reçoit la liste du maître par la guilde")
+    local bl = bob.ns.Book.Build(197, { tab = "trainer", hideKnown = true })
+    local n = 0
+    for _, d in ipairs(bl) do if d.kind ~= "group" then n = n + 1 end end
+    check(n == 3, "chez Bob, les 3 recettes du maître sont listées (" .. n .. ")")
+    -- un membre qui arrive plus tard la reçoit au « bonjour »
+    local gina = newClient("Vic Ombre")
+    gina.login(); advance(60)
+    local gb = gina.ns.db.book and gina.ns.db.book.trainer[197]
+    check(gb and gb[3840] ~= nil, "un membre connecté plus tard reçoit les listes des maîtres")
+    -- fusion : rien de nouveau, rien de changé
+    check(bob.ns.Book.Merge(fred.ns.Book.Pack(197)) == 0, "fusion idempotente")
+end
+
+-- Fenêtre de métier : recettes non apprises listées par le jeu, avec leur source
+do
+    local recipes2 = { [2385] = RECIPES[2385] }
+    local hel = newClient("Hélène Verte", { recipes = recipes2 })
+    hel.login(); advance(30)
+    local api = hel.env.C_TradeSkillUI
+    api.GetAllRecipeIDs = function() return { 2385, 7001, 7002 } end
+    local base = api.GetRecipeInfo
+    api.GetRecipeInfo = function(id)
+        if id == 7001 then return { learned = false, name = "Cape runique", icon = 1 } end
+        if id == 7002 then return { learned = false, name = "Sac de soie", icon = 2 } end
+        return base(id)
+    end
+    api.GetRecipeSourceText = function(id)
+        if id == 7001 then return "|cFFFFD200Maître :|r Couture (175)" end
+        return "|cFFFFD200Butin :|r Gnoll pillard|n|cFFFFD200Zone :|r Marche de l'Ouest"
+    end
+    hel.fire("TRADE_SKILL_SHOW"); advance(5)
+    local game = hel.ns.db.book.game[197]
+    check(game and game[7001] and game[7001].tr and game[7001].s == 175, "recette de maître signalée par le jeu, compétence lue (175)")
+    check(game and game[7002] and not game[7002].tr and game[7002].t:find("Gnoll pillard") and not game[7002].t:find("|c", 1, true),
+        "recette d'une autre source : texte du jeu nettoyé")
+    local rl = hel.ns.Book.Build(197, { tab = "recipes" })
+    local has = false
+    for _, d in ipairs(rl) do if d.id == 7002 and d.kind == "game" then has = true end end
+    check(has, "la recette signalée par le jeu apparaît dans l'onglet Recettes")
+    check(hel.ns.MyChar().known[197] and hel.ns.MyChar().known[197][2385], "recettes apprises mémorisées pour le personnage")
 end
 
 local before = #bob.prints

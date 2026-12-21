@@ -1,5 +1,22 @@
 # Historique des versions
 
+## 0.3.0
+- **Le comptoir des recettes** : pour chacun de vos métiers, les recettes qu'il vous reste à apprendre et comment les obtenir.
+  Il s'ouvre depuis la fenêtre des métiers du jeu (touche K), par une nouvelle icône à la suite des onglets de métier
+  (même icône que le bouton de la minicarte). Aussi : `/comptoir recettes`, Maj+clic sur le bouton de la minicarte,
+  ou le bouton « Le comptoir des recettes » de l'onglet Mes métiers.
+- Trois onglets : **Auprès du maître**, **Recettes** (marchands, butin sur tel monstre, butin aléatoire, quêtes, coffres,
+  réputation, prix) et **Trouver un maître** (où trouver un maître de votre faction et jusqu'à quel rang il enseigne).
+- Recettes rangées en **Disponible maintenant**, **Bientôt disponible** (5 points de compétence au plus) et
+  **Pas encore disponible** ; case **Masquer les acquis**, barre de recherche (recette, PNJ, zone), menu des métiers à droite.
+- Fiche à droite de la liste : comment obtenir la recette, PNJ avec zone et coordonnées ; un clic place un repère sur la carte.
+- Listes des maîtres : WoW Forever a changé ce qu'enseignent les maîtres, elles sont donc lues dans le jeu. Quand un membre
+  parle à un maître de métier, sa liste complète (compétence requise, coût) est enregistrée et partagée avec la guilde.
+- Base des recettes à trouver et des maîtres générée depuis la base libre CMaNGOS (monde classique, GPLv3),
+  outil dans `tools/recettes/`.
+- `/comptoir diag` indique aussi ce que le jeu fournit au comptoir des recettes.
+- Le zip de l'addon contient maintenant le fichier LICENSE (GPLv3).
+
 ## 0.2.2
 - Les Poisons ne sont plus partagés avec la guilde : ils n'apparaissent plus dans le catalogue, la vue Artisans
   ni l'onglet Mes métiers. Le crochetage reste partagé comme avant.

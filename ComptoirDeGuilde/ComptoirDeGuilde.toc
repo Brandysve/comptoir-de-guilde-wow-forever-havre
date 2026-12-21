@@ -1,11 +1,11 @@
 ## Interface: 16001
 ## Title: Le Comptoir de Guilde
-## Notes: Guild professions for WoW Forever: who can craft what, and orders to crafters by mail.
-## Notes-frFR: Métiers de guilde pour WoW Forever : qui fabrique quoi, et commandes aux artisans par courrier.
+## Notes: Guild professions for WoW Forever: who can craft what, orders to crafters by mail, and the recipes you still have to learn.
+## Notes-frFR: Métiers de guilde pour WoW Forever : qui fabrique quoi, commandes aux artisans par courrier, et les recettes qu'il vous reste à apprendre.
 ## Category: Professions
 ## Category-frFR: Métiers
 ## Author: Brandon (Le Havre des Cimes)
-## Version: 0.2.2
+## Version: 0.3.0
 ## X-Website: https://www.curseforge.com/wow/addons/le-comptoir-de-guilde
 ## X-Source: https://github.com/Brandysve/comptoir-de-guilde-wow-forever-havre
 ## SavedVariables: AtelierDeGuildeDB
@@ -23,6 +23,8 @@ Data.lua
 Scanner.lua
 Orders.lua
 Mail.lua
+RecipeData.lua
+Recipes.lua
 UI\Widgets.lua
 UI\MainFrame.lua
 UI\Catalog.lua
@@ -32,3 +34,4 @@ UI\ProfessionsTab.lua
 UI\MailPanel.lua
 UI\Journal.lua
 UI\Minimap.lua
+UI\RecipeBook.lua

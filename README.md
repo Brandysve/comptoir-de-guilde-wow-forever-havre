@@ -19,6 +19,10 @@ vérifie et envoie. L'artisan suit ses commandes dans une liste claire et prépa
 - **Suivi** : Envoyée → Acceptée → Livrée → Terminée, côté client et côté artisan.
 - **Récolte** : commandes d'herbes, de minerais, de pierres, de cuirs et de peaux aux récolteurs, selon leur compétence.
 - **Voleurs** : qui peut crocheter les coffres (avec sa compétence).
+- **Le comptoir des recettes** : dans la fenêtre des métiers du jeu (touche K), une icône de plus à la suite des métiers.
+  Pour chacun de vos métiers, les recettes qu'il vous reste à apprendre et comment les obtenir, en trois onglets
+  (Auprès du maître, Recettes, Trouver un maître), rangées en disponible maintenant / bientôt (5 points) / pas encore,
+  avec recherche, « Masquer les acquis » et repère sur la carte en un clic.
 - **Synchronisation entre membres** par messages d'addon : chacun garde une copie de la guilde et la repartage,
   ce qui rend visibles les recettes des membres hors ligne.
 - **Discret** : le bouton de la minicarte pulse en cas de nouveauté ; les informations techniques vont dans un
@@ -58,6 +62,10 @@ dans Mes métiers (case « Emblème de la guilde »).
   ```
   lua5.1 tests/sim.lua ComptoirDeGuilde
   ```
+- Données du comptoir des recettes : [`RecipeData.lua`](ComptoirDeGuilde/RecipeData.lua) est généré depuis la base
+  libre [CMaNGOS classic-db](https://github.com/cmangos/classic-db) (GPLv3) par les scripts de
+  [`tools/recettes/`](tools/recettes) (`parse_sql.py`, puis `build_recipe_db.py`). Les listes des maîtres ne sont pas dans
+  cette base : Forever les a changées, elles sont lues en jeu chez les maîtres et partagées entre membres.
 - Paquet pour CurseForge : `tools/package.ps1` (Windows) ou `tools/package.sh`. Guide : [`PUBLIER.md`](PUBLIER.md).
 
 ## Documentation
@@ -69,7 +77,8 @@ Google Doc.
 
 Guild professions addon for **WoW Forever**, made by the guild *Le Havre des Cimes* and usable by any guild, in English
 or French. Browse who can craft what in your guild, order from a crafter by mail (the addon fills in recipient,
-materials, money and message), and track orders from both sides. Rogues show their lockpicking skill.
+materials, money and message), and track orders from both sides. Rogues show their lockpicking skill. The recipe counter, in the game's professions window (K), lists the recipes
+you still have to learn in your professions and how to get them.
 Data syncs between members through addon messages, so offline members' recipes stay visible.
 
 ## Historique

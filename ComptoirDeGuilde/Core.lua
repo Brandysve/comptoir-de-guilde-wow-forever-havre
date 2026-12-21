@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 local L = ns.L
 
-ns.VERSION = "0.2.2"
+ns.VERSION = "0.3.0"
 ns.PROTOCOL = "1"
 
 ---------------------------------------------------------------------------
@@ -413,6 +413,8 @@ SlashCmdList.COMPTOIRDEGUILDE = function(msg)
     elseif msg == "diag" then
         ns.Diag()
         if ns.Journal then ns.Journal.Show() end
+    elseif msg == "recettes" or msg == "recipes" or msg == "r" then
+        if ns.RecipeBookUI then ns.RecipeBookUI.Toggle() end
     elseif msg == "journal" or msg == "log" then
         if ns.Journal then ns.Journal.Toggle() end
     elseif msg == "verbeux" or msg == "verbose" then
@@ -511,6 +513,7 @@ function ns.Diag()
             or lp and L["crochetage : sort connu, niveau non fourni par le jeu"]
             or (L["crochetage : aucun (classe %s)"]):format(tostring(ns.myClass)))
     end
+    if ns.Book then ns.Try(ns.Book.Diag) end
 end
 
 -- Diagnostic : ce que l'addon a en mémoire pour cette guilde

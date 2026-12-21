@@ -15,12 +15,16 @@ Everyone in the guild who wants to browse or order needs the addon.
 - Crafters: open each of your profession windows once. Your recipes are published to the guild automatically.
 - Customers: open the Catalog, search for an item, click **Order** next to a crafter, then **Prepare mail** at a mailbox.
 - The minimap button pulses when an order needs your attention. Left-click takes you straight to it.
+- **The recipe counter**: in the game's professions window (K), the new icon after your professions lists the recipes
+  you still have to learn and how to get them (trainer, vendors, drops, quests), with a map waypoint in one click.
+  Trainer lists are read in game: talk once to a trainer and the whole guild gets their list.
 
 **Commands**
 
 | Command | Effect |
 |---|---|
 | `/comptoir` | open or close the window |
+| `/comptoir recipes` | open or close the recipe counter |
 | `/comptoir journal` | log of errors and technical information (copyable) |
 | `/comptoir verbose` | also show errors in your chat (for testing); type again to turn off |
 | `/comptoir minimap` | show or hide the minimap button |
@@ -45,12 +49,16 @@ Chaque membre qui veut consulter ou commander doit installer l'addon.
 - Artisans : ouvrez une fois la fenêtre de chacun de vos métiers. Vos recettes sont publiées automatiquement pour la guilde.
 - Clients : ouvrez le Catalogue, cherchez un objet, cliquez sur **Commander** à côté d'un artisan, puis sur **Préparer le courrier** à une boîte aux lettres.
 - Le bouton de la minicarte pulse quand une commande vous attend. Un clic gauche y mène directement.
+- **Le comptoir des recettes** : dans la fenêtre des métiers du jeu (K), la nouvelle icône à la suite de vos métiers liste
+  les recettes qu'il vous reste à apprendre et comment les obtenir (maître, marchands, butin, quêtes), avec un repère sur la carte en un clic.
+  Les listes des maîtres sont lues en jeu : parlez une fois à un maître, toute la guilde reçoit sa liste.
 
 **Commandes**
 
 | Commande | Effet |
 |---|---|
 | `/comptoir` | ouvre ou ferme la fenêtre |
+| `/comptoir recettes` | ouvre ou ferme le comptoir des recettes |
 | `/comptoir journal` | journal des erreurs et informations techniques (texte copiable) |
 | `/comptoir verbeux` | affiche aussi les erreurs dans votre chat (pour les tests) ; retaper pour couper |
 | `/comptoir minicarte` | affiche ou masque le bouton de la minicarte |

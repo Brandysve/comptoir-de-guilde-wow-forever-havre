@@ -143,6 +143,9 @@ end
 
 local function Jitter(a, b) return a + math.random() * (b - a) end
 
+-- Envoi différé annulable, pour les autres modules (Comptoir des recettes)
+Sync.Later = Schedule
+
 -- Profils -----------------------------------------------------------------
 function Sync.SendProfile(name, prio)
     local p = ns.G and ns.G.profiles[name]
@@ -258,7 +261,8 @@ end
 
 function Sync.Hello(force)
     if not ns.G then return end
-    Comm.Send("H", { me = ns.me, d = ProfileDigest(), o = OrderDigest(ns.me), vr = ns.VERSION }, 2)
+    Comm.Send("H", { me = ns.me, d = ProfileDigest(), o = OrderDigest(ns.me), vr = ns.VERSION,
+        tb = ns.Book and ns.Book.Digest() or nil }, 2)
     if ns.G.profiles[ns.me] then
         C_Timer.After(force and 1 or 4, function() Sync.SendProfile(ns.me, 2) end)
     end
@@ -275,6 +279,8 @@ Comm.Handle("H", function(d, sender)
             Schedule("P:" .. name, p.v, delay, function() Sync.SendProfile(name, 2) end)
         end
     end
+    -- Listes des maîtres (Comptoir des recettes) qu'ils n'ont pas encore
+    if ns.Book then ns.Book.OnHello(d.tb) end
     -- Commandes qui les concernent
     local theirOrders = ParseDigest(d.o)
     for id, o in pairs(ns.G.orders) do

@@ -8,8 +8,9 @@ ns.Scanner = Scanner
 -- Métiers du personnage : [skillLine] = { name, icon, skill, max }
 function Scanner.MyProfessions()
     local out = {}
+    -- tous les métiers renvoyés (Forever peut en donner plus de cinq : Secourisme)
     local list = { GetProfessions() }
-    for i = 1, 5 do
+    for i = 1, math.max(5, select("#", GetProfessions())) do
         local idx = list[i]
         if idx then
             local name, icon, rank, maxRank, _, _, skillLine = GetProfessionInfo(idx)
