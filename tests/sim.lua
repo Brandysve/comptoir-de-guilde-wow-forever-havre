@@ -728,12 +728,19 @@ local function UISmoke(c)
         local PF = newMock()
         rawset(PF, "rightProfessionTabs", { newMock(), newMock() })
         rawset(PF, "ProfessionsOverviewTab", newMock())
+        local head = { title = "Cuisine", tex = 133971 }
+        rawset(PF, "SetTitle", function(_, t) head.title = t end)
+        rawset(PF, "SetPortraitToAsset", function(_, t) head.tex = t end)
+        rawset(PF, "PortraitContainer", { portrait = { GetTexture = function() return head.tex end } })
+        rawset(PF, "GetTitleText", function() return { GetText = function() return head.title end } end)
         env.ProfessionsFrame = PF
         env.hooksecurefunc = function() end
         RB.InstallProfessions()
         check(RB.sideTab ~= nil, "onglet ajouté à la suite des onglets de métier")
         check(RB.OpenInProfessions(), "le comptoir s'ouvre dans la fenêtre des métiers")
+        check(head.title ~= "Cuisine" and head.tex ~= 133971, "comptoir ouvert : la fenêtre n'affiche plus le titre ni l'icône du dernier métier")
         RB.CloseInProfessions()
+        check(head.title == "Cuisine" and head.tex == 133971, "comptoir fermé : titre et icône du métier remis")
     end)
     try("comptoir des recettes, commande /comptoir recettes", function() env.SlashCmdList.COMPTOIRDEGUILDE("recettes") end)
 end
@@ -874,6 +881,13 @@ do
     local fred = newClient("Rémi Lame", { recipes = RECIPES, trainer = TRAINER })
     fred.login(); advance(30)
     local B = fred.ns.Book
+    -- avant toute visite : la liste de référence des maîtres remplit déjà « Auprès du maître »
+    local before = B.Build(197, { tab = "trainer", hideKnown = false })
+    local nref, allRef = 0, true
+    for _, d in ipairs(before) do
+        if d.kind ~= "group" then nref = nref + 1 if not d.ref then allRef = false end end
+    end
+    check(nref > 50 and allRef, "Auprès du maître rempli dès l'installation par la liste de référence (" .. nref .. ")")
     fred.fire("TRAINER_SHOW"); advance(3)
     local book = fred.ns.db.book.trainer[197]
     check(book and book[2393] and book[3840] and book[12045] and not book[3913], "liste du maître lue en entier, rang de métier ignoré")
@@ -889,9 +903,16 @@ do
     local bb = bob.ns.db.book and bob.ns.db.book.trainer[197]
     check(bb and bb[12045] and bb[12045].s == 155, "Bob reçoit la liste du maître par la guilde")
     local bl = bob.ns.Book.Build(197, { tab = "trainer", hideKnown = true })
-    local n = 0
-    for _, d in ipairs(bl) do if d.kind ~= "group" then n = n + 1 end end
+    local n, refLow = 0, false
+    for _, d in ipairs(bl) do
+        if d.kind ~= "group" then
+            if d.ref then
+                if d.req <= 155 then refLow = true end
+            else n = n + 1 end
+        end
+    end
     check(n == 3, "chez Bob, les 3 recettes du maître sont listées (" .. n .. ")")
+    check(not refLow, "sous la compétence lue chez un vrai maître, la liste de référence ne s'affiche plus")
     -- un membre qui arrive plus tard la reçoit au « bonjour »
     local gina = newClient("Vic Ombre")
     gina.login(); advance(60)

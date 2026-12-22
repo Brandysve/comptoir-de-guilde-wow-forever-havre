@@ -1,0 +1,423 @@
+# Sort d'apprentissage du maître -> sort de fabrication appris (nom anglais pour relecture)
+# Correspondance tirée de spell_template (base du monde vmangos, github.com/brotalnia/database)
+2177	2161	Embossed Leather Boots
+2178	2162	Embossed Leather Cloak
+2179	2168	Dark Leather Cloak
+2180	2166	Toughened Leather Armor
+2181	2167	Dark Leather Boots
+2338	2153	Handstitched Leather Pants
+2339	2331	Minor Mana Potion
+2340	2332	Minor Rejuvenation Potion
+2341	2337	Lesser Healing Potion
+2414	2392	Red Linen Shirt
+2415	2393	White Linen Shirt
+2416	2394	Blue Linen Shirt
+2417	2395	Barbaric Linen Vest
+2418	2396	Green Linen Shirt
+2419	2397	Reinforced Linen Cape
+2421	2399	Green Woolen Vest
+2422	2401	Woolen Boots
+2423	2402	Woolen Cape
+2424	2406	Gray Woolen Shirt
+2559	2539	Spiced Wolf Meat
+2561	2541	Coyote Steak
+2562	2544	Crab Cake
+2563	2546	Dry Pork Ribs
+2743	2662	Copper Chain Pants
+2744	2661	Copper Chain Belt
+2745	2664	Runed Copper Bracers
+2746	2665	Coarse Sharpening Stone
+2747	2666	Runed Copper Belt
+2749	2668	Rough Bronze Leggings
+2750	2670	Rough Bronze Cuirass
+2751	2672	Patterned Bronze Bracers
+2752	2674	Heavy Sharpening Stone
+2753	2675	Shining Silver Breastplate
+2754	2737	Copper Mace
+2755	2738	Copper Axe
+2756	2739	Copper Shortsword
+2757	2740	Bronze Mace
+2758	2741	Bronze Axe
+2759	2742	Bronze Shortsword
+2883	2160	Embossed Leather Vest
+2884	2165	Medium Armor Kit
+2886	2159	Fine Leather Cloak
+2966	2964	Bolt of Woolen Cloth
+2967	2386	Linen Boots
+2996	2385	Brown Linen Vest
+3118	3116	Coarse Weightstone
+3119	3117	Heavy Weightstone
+3179	3171	Elixir of Wisdom
+3181	3173	Lesser Mana Potion
+3184	3170	Weak Troll's Blood Potion
+3185	3176	Strong Troll's Blood Potion
+3186	3177	Elixir of Defense
+3281	3276	Heavy Linen Bandage
+3282	3277	Wool Bandage
+3283	3278	Heavy Wool Bandage
+3298	3292	Heavy Copper Broadsword
+3299	3293	Copper Battle Axe
+3300	3294	Thick War Axe
+3301	3296	Heavy Bronze Mace
+3313	3304	Smelt Tin
+3314	2659	Smelt Bronze
+3315	3308	Smelt Gold
+3316	3307	Smelt Iron
+3317	2658	Smelt Silver
+3340	3319	Copper Chain Boots
+3341	3320	Rough Grinding Stone
+3342	3323	Runed Copper Gauntlets
+3343	3324	Runed Copper Pants
+3344	3326	Coarse Grinding Stone
+3345	3328	Rough Bronze Shoulders
+3346	3331	Silvered Bronze Boots
+3347	3333	Silvered Bronze Gauntlets
+3348	3337	Heavy Grinding Stone
+3383	4094	Barbecued Buzzard Wing
+3458	3447	Healing Potion
+3459	3448	Lesser Invisibility Potion
+3461	3452	Mana Potion
+3516	3491	Big Bronze Knife
+3521	3501	Green Iron Bracers
+3522	3502	Green Iron Helm
+3524	3506	Green Iron Leggings
+3525	3508	Green Iron Hauberk
+3596	3569	Smelt Steel
+3781	3780	Heavy Armor Kit
+3782	3753	Handstitched Leather Belt
+3783	3755	Linen Bag
+3784	3756	Embossed Leather Gloves
+3785	3757	Woolen Bag
+3786	3759	Embossed Leather Pants
+3787	3760	Hillman's Cloak
+3788	3761	Fine Leather Tunic
+3789	3763	Fine Leather Belt
+3790	3764	Hillman's Leather Gloves
+3792	3766	Dark Leather Belt
+3793	3768	Hillman's Shoulders
+3794	3770	Toughened Leather Gloves
+3795	3774	Green Leather Belt
+3797	3776	Green Leather Bracers
+3814	3813	Small Silk Pack
+3819	3817	Cured Medium Hide
+3820	3818	Cured Heavy Hide
+3821	3816	Cured Light Hide
+3874	3839	Bolt of Silk Cloth
+3875	3865	Bolt of Mageweave
+3876	3840	Heavy Linen Gloves
+3877	3841	Green Linen Bracers
+3878	3842	Handstitched Linen Britches
+3879	3843	Heavy Woolen Gloves
+3880	3845	Soft-soled Linen Boots
+3881	3848	Double-stitched Woolen Shoulders
+3882	3850	Heavy Woolen Pants
+3884	3852	Gloves of Meditation
+3886	3855	Spidersilk Boots
+3888	3859	Azure Silk Vest
+3889	3861	Long Silken Cloak
+3890	3866	Stylish Red Shirt
+3893	3871	Formal White Shirt
+3916	3914	Brown Linen Pants
+3917	3915	Brown Linen Shirt
+3984	3922	Handful of Copper Bolts
+3985	3923	Rough Copper Bomb
+3986	3924	Copper Tube
+3987	3925	Rough Boomstick
+3988	3977	Crude Scope
+3990	3973	Silver Contact
+3991	3926	Copper Modulator
+3992	3929	Coarse Blasting Powder
+3993	3930	Crafted Heavy Shot
+3994	3931	Coarse Dynamite
+3995	3932	Target Dummy
+3997	3934	Flying Tiger Goggles
+3998	3936	Deadly Blunderbuss
+3999	3937	Large Copper Bomb
+4000	3938	Bronze Tube
+4001	3978	Standard Scope
+4003	3941	Small Bronze Bomb
+4005	3942	Whirring Bronze Gizmo
+4006	3945	Heavy Blasting Powder
+4007	3946	Heavy Dynamite
+4008	3947	Crafted Solid Shot
+4009	3949	Silver-plated Shotgun
+4010	3950	Big Bronze Bomb
+4012	3953	Bronze Framework
+4013	3955	Explosive Sheep
+4014	3956	Green Tinted Goggles
+4016	3958	Iron Strut
+4017	3961	Gyrochronatom
+4018	3962	Iron Grenade
+4019	3963	Compact Harvest Reaper Kit
+4022	3965	Advanced Target Dummy
+4023	3967	Big Iron Bomb
+6459	6458	Ornate Spyglass
+6502	6499	Boiled Clams
+6503	6500	Goblin Deviled Clams
+6520	6517	Pearl-handled Dagger
+6522	6521	Pearl-clasped Cloak
+6662	6661	Barbaric Harness
+6691	6690	Lesser Wizard's Robe
+7146	7135	Dark Leather Pants
+7148	7147	Guardian Pants
+7152	7151	Barbaric Shoulders
+7157	7156	Guardian Gloves
+7180	7179	Elixir of Water Breathing
+7182	7181	Greater Healing Potion
+7225	7223	Golden Scale Bracers
+7409	7408	Heavy Copper Maul
+7422	7420	Enchant Chest - Minor Health
+7429	7428	Enchant Bracer - Minor Deflect
+7431	7430	Arclight Spanner
+7441	7454	Enchant Cloak - Minor Resistance
+7459	7457	Enchant Bracer - Minor Stamina
+7461	7771	Enchant Cloak - Minor Protection
+7626	7623	Brown Linen Robe
+7627	7624	White Linen Robe
+7746	7745	Enchant 2H Weapon - Minor Impact
+7749	7748	Enchant Chest - Lesser Health
+7789	7788	Enchant Weapon - Minor Striking
+7796	7779	Enchant Bracer - Minor Agility
+7797	7795	Runed Silver Rod
+7819	7817	Rough Bronze Boots
+7820	7818	Silver Rod
+7838	7836	Blackmouth Oil
+7839	7837	Fire Oil
+7842	7841	Swim Speed Potion
+7846	7845	Elixir of Firepower
+7858	7857	Enchant Chest - Health
+7862	7861	Enchant Cloak - Lesser Fire Resistance
+7930	7928	Silk Bandage
+7936	7934	Anti-Venom
+8336	8334	Practice Lock
+8466	8465	Simple Dress
+8468	8467	White Woolen Dress
+8490	8483	White Swashbuckler's Shirt
+8491	8489	Red Swashbuckler's Shirt
+8759	8758	Azure Silk Pants
+8761	8760	Azure Silk Hood
+8763	8762	Silk Headband
+8765	8764	Earthen Vest
+8767	8766	Azure Silk Belt
+8769	8768	Iron Buckle
+8771	8770	Robe of Power
+8773	8772	Crimson Silk Belt
+8775	8774	Green Silken Shoulders
+8777	8776	Linen Belt
+8801	8799	Crimson Silk Pantaloons
+8805	8804	Crimson Silk Gloves
+8807	8791	Crimson Silk Vest
+8881	8880	Copper Dagger
+8896	8895	Goblin Rocket Boots
+9061	9060	Light Leather Quiver
+9063	9062	Small Leather Ammo Pouch
+9066	9065	Light Leather Bracers
+9069	9068	Light Leather Pants
+9075	9074	Nimble Leather Gloves
+9150	9145	Fletcher's Gloves
+9209	9193	Heavy Quiver
+9210	9194	Heavy Leather Ammo Pouch
+9211	9196	Dusky Leather Armor
+9212	9198	Frost Leather Cloak
+9213	9201	Dusky Bracers
+9214	9206	Dusky Belt
+9272	9271	Aquadynamic Fish Attractor
+9917	9916	Steel Breastplate
+9922	9920	Solid Grinding Stone
+9924	9918	Solid Sharpening Stone
+9925	9921	Solid Weightstone
+9927	9926	Heavy Mithril Shoulder
+9929	9928	Heavy Mithril Gauntlet
+9932	9931	Mithril Scale Pants
+9936	9935	Steel Plate Helm
+9955	9954	Truesilver Gauntlets
+9960	9959	Heavy Mithril Breastplate
+9962	9961	Mithril Coif
+9969	9968	Heavy Mithril Boots
+9978	9974	Truesilver Breastplate
+9984	9983	Copper Claymore
+9988	9985	Bronze Warhammer
+9989	9986	Bronze Greatsword
+9990	9987	Bronze Battle Axe
+9994	9993	Heavy Mithril Axe
+10002	10001	Big Black Mace
+10004	10003	The Shatterer
+10008	10007	Phantom Blade
+10012	10011	Blight
+10016	10015	Truesilver Champion
+10099	10097	Smelt Mithril
+10100	10098	Smelt Truesilver
+10485	10482	Cured Thick Hide
+10500	10499	Nightscape Tunic
+10508	10507	Nightscape Headband
+10513	10511	Turtle Scale Breastplate
+10519	10518	Turtle Scale Bracers
+10549	10548	Nightscape Pants
+10553	10552	Turtle Scale Helm
+10557	10556	Turtle Scale Leggings
+10559	10558	Nightscape Boots
+10620	10619	Dragonscale Gauntlets
+10629	10621	Wolfshead Helm
+10631	10630	Gauntlets of the Sea
+10633	10632	Helm of Fire
+10648	10647	Feathered Breastplate
+10652	10650	Dragonscale Breastplate
+10655	10487	Thick Armor Kit
+10843	10841	Heavy Mageweave Bandage
+11483	11449	Elixir of Agility
+11484	11450	Elixir of Greater Defense
+11486	11451	Oil of Immolation
+11488	11448	Greater Mana Potion
+11491	11457	Superior Healing Potion
+11495	11460	Elixir of Detect Undead
+11496	11461	Arcane Elixir
+11497	11465	Elixir of Greater Intellect
+11498	11467	Elixir of Greater Agility
+11501	11478	Elixir of Detect Demon
+11536	2334	Elixir of Minor Fortitude
+12100	12048	Black Mageweave Vest
+12101	12049	Black Mageweave Leggings
+12102	12050	Black Mageweave Robe
+12103	12052	Shadoweave Pants
+12104	12053	Black Mageweave Gloves
+12105	12055	Shadoweave Robe
+12106	12061	Orange Mageweave Shirt
+12110	12065	Mageweave Bag
+12111	12067	Dreamweave Gloves
+12112	12069	Cindercloth Robe
+12113	12070	Dreamweave Vest
+12114	12071	Shadoweave Gloves
+12115	12072	Black Mageweave Headband
+12116	12073	Black Mageweave Boots
+12117	12074	Black Mageweave Shoulders
+12118	12044	Simple Linen Pants
+12119	12045	Simple Linen Boots
+12120	12046	Simple Kilt
+12121	12076	Shadoweave Shoulders
+12122	12077	Simple Black Dress
+12123	12079	Red Mageweave Bag
+12126	12082	Shadoweave Boots
+12129	12088	Cindercloth Boots
+12132	12092	Dreamweave Circlet
+12610	12609	Catseye Elixir
+12628	12584	Gold Power Core
+12629	12585	Solid Blasting Powder
+12630	12586	Solid Dynamite
+12631	12590	Gyromatic Micro-Adjustor
+12632	12589	Mithril Tube
+12633	12591	Unstable Trigger
+12634	12594	Fire Goggles
+12635	12595	Mithril Blunderbuss
+12636	12596	Hi-Impact Mithril Slugs
+12637	12599	Mithril Casing
+12638	12603	Mithril Frag Bomb
+12640	12618	Rose Colored Goggles
+12641	12619	Hi-Explosive Bomb
+12643	12621	Mithril Gyro-Shot
+12644	12622	Green Lens
+12767	12715	Goblin Rocket Fuel Recipe
+12768	12716	Goblin Mortar
+12769	12717	Goblin Mining Helmet
+12770	12718	Goblin Construction Helmet
+12771	12760	Goblin Sapper Charge
+12777	12755	Goblin Bomb Dispenser
+12778	12754	The Big One
+12779	12759	Gnomish Death Ray
+12780	12758	Goblin Rocket Helmet
+12909	12895	Inlaid Mithril Cylinder Plans
+12910	12897	Gnomish Goggles
+12911	12899	Gnomish Shrink Ray
+12913	12902	Gnomish Net-o-Matic Projector
+12914	12903	Gnomish Harm Prevention Belt
+12916	12905	Gnomish Rocket Boots
+12917	12906	Gnomish Battle Chicken
+12918	12907	Gnomish Mind Control Cap
+12919	12908	Goblin Dragon Gun
+13029	13028	Goldthorn Tea
+13030	3451	Mighty Troll's Blood Potion
+13373	7426	Enchant Chest - Minor Absorption
+13391	7863	Enchant Boots - Minor Stamina
+13392	13378	Enchant Shield - Minor Stamina
+13422	13421	Enchant Cloak - Lesser Protection
+13499	13485	Enchant Shield - Lesser Spirit
+13502	13501	Enchant Bracer - Lesser Stamina
+13504	13503	Enchant Weapon - Lesser Striking
+13531	13529	Enchant 2H Weapon - Lesser Impact
+13539	13538	Enchant Chest - Lesser Absorption
+13609	13607	Enchant Chest - Mana
+13623	13622	Enchant Bracer - Lesser Intellect
+13627	13626	Enchant Chest - Minor Stats
+13629	13628	Runed Golden Rod
+13634	13631	Enchant Shield - Lesser Stamina
+13636	13635	Enchant Cloak - Defense
+13638	13637	Enchant Boots - Lesser Agility
+13641	13640	Enchant Chest - Greater Health
+13643	13642	Enchant Bracer - Spirit
+13645	13644	Enchant Boots - Lesser Stamina
+13649	13648	Enchant Bracer - Stamina
+13658	13657	Enchant Cloak - Fire Resistance
+13660	13659	Enchant Shield - Spirit
+13662	13661	Enchant Bracer - Strength
+13666	13663	Enchant Chest - Greater Mana
+13694	13693	Enchant Weapon - Striking
+13696	13695	Enchant 2H Weapon - Impact
+13701	13700	Enchant Chest - Lesser Stats
+13703	13702	Runed Truesilver Rod
+13749	13746	Enchant Cloak - Greater Defense
+13798	13794	Enchant Cloak - Resistance
+13816	13815	Enchant Gloves - Agility
+13829	13822	Enchant Bracer - Intellect
+13837	13836	Enchant Boots - Stamina
+13861	13858	Enchant Chest - Superior Health
+13888	13887	Enchant Gloves - Strength
+13891	13890	Enchant Boots - Minor Speed
+13906	13905	Enchant Shield - Greater Spirit
+13919	13917	Enchant Chest - Superior Mana
+13936	13935	Enchant Boots - Agility
+13938	13937	Enchant 2H Weapon - Greater Impact
+13940	13939	Enchant Bracer - Greater Strength
+13942	13941	Enchant Chest - Stats
+13944	13943	Enchant Weapon - Greater Striking
+13950	13948	Enchant Gloves - Minor Haste
+14381	14379	Golden Rod
+14382	14380	Truesilver Rod
+14805	14293	Lesser Magic Wand
+14808	14807	Greater Magic Wand
+14811	14809	Lesser Mystic Wand
+14812	14810	Greater Mystic Wand
+14931	14930	Quickdraw Quiver
+14933	14932	Thick Leather Ammo Pouch
+15256	15255	Mechanical Repair Kit
+15834	15833	Dreamless Sleep Potion
+15974	15972	Glinting Steel Dagger
+16154	16153	Smelt Thorium
+16668	16639	Dense Grinding Stone
+16669	16641	Dense Sharpening Stone
+16670	16640	Dense Weightstone
+17182	17181	Enchanted Leather
+17184	17180	Enchanted Thorium
+17581	17551	Stonescale Oil
+18470	18401	Bolt of Runecloth
+18471	18402	Runecloth Belt
+18631	18629	Runecloth Bandage
+18632	18630	Heavy Runecloth Bandage
+19147	19047	Cured Rugged Hide
+19148	19058	Rugged Armor Kit
+19568	19567	Salt Shaker
+19670	19666	Silver Skeleton Key
+19671	19667	Golden Skeleton Key
+19672	19668	Truesilver Skeleton Key
+19673	19669	Arcanite Skeleton Key
+19844	19788	Dense Blasting Powder
+19845	19790	Thorium Grenade
+19846	19791	Thorium Widget
+20202	20201	Arcanite Rod
+20651	20648	Medium Leather
+20652	20649	Heavy Leather
+20653	20650	Thick Leather
+21176	21175	Spider Sausage
+22332	22331	Rugged Leather
+22809	22808	Elixir of Greater Water Breathing
+23095	23070	Dense Dynamite
+24656	24654	Blue Dragonscale Leggings
+24657	24655	Green Dragonscale Gauntlets

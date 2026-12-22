@@ -184,7 +184,12 @@ local function DetailLines(e)
     out[#out + 1] = Line("text", { text = stText })
 
     if e.kind == "trainer" then
-        if e.cost and e.cost > 0 then out[#out + 1] = Line("text", { text = (L["Coût chez le maître : %s"]):format(ns.Money(e.cost)) }) end
+        if e.cost and e.cost > 0 then
+            out[#out + 1] = Line("text", { text = (L[e.ref and "Coût chez le maître : environ %s" or "Coût chez le maître : %s"]):format(ns.Money(e.cost)) })
+        end
+        if e.ref then
+            out[#out + 1] = Line("text", { text = L["|cff9d9d9dListe de référence des maîtres classiques : WoW Forever a modifié certains maîtres. Dès qu'un membre de la guilde parle à un maître de ce métier, sa vraie liste remplace celle-ci.|r"] })
+        end
         if e.source then out[#out + 1] = Line("text", { text = e.source }) end
         local ts = TrainersFor(k, e.req, 6)
         out[#out + 1] = Line("title", { text = L["Maîtres qui l'enseignent"] })
@@ -277,6 +282,23 @@ end
 ---------------------------------------------------------------------------
 -- Construction du panneau
 ---------------------------------------------------------------------------
+-- En-tête : dans la fenêtre des métiers, le titre est porté par la fenêtre du jeu (à côté de son portrait),
+-- on ne garde que la ligne « métier · compétence », décalée pour laisser la place au portrait.
+function RB.HeaderLayout(inProfessions)
+    if not panel then return end
+    panel.title:ClearAllPoints()
+    panel.subtitle:ClearAllPoints()
+    if inProfessions then
+        panel.title:Hide()
+        panel.subtitle:SetPoint("TOPLEFT", 62, -24)
+    else
+        panel.title:Show()
+        panel.title:SetPoint("TOPLEFT", 16, -14)
+        panel.subtitle:SetPoint("TOPLEFT", panel.title, "BOTTOMLEFT", 0, -5)
+    end
+    panel.subtitle:SetPoint("RIGHT", panel.ddLabel, "LEFT", -12, 0)
+end
+
 local function Build()
     panel = CreateFrame("Frame", "ComptoirDeGuildeRecettes", UIParent)
     panel:Hide()
@@ -286,43 +308,19 @@ local function Build()
     local bg = panel:CreateTexture(nil, "BACKGROUND", nil, -8)
     bg:SetAllPoints()
     bg:SetColorTexture(0.055, 0.055, 0.065, 0.98)
-    local glow = panel:CreateTexture(nil, "BACKGROUND", nil, -7)
-    glow:SetPoint("TOPLEFT")
-    glow:SetPoint("TOPRIGHT")
-    glow:SetHeight(110)
-    glow:SetColorTexture(1, 0.82, 0, 1)
-    if glow.SetGradient and CreateColor then
-        glow:SetGradient("VERTICAL", CreateColor(1, 0.82, 0, 0), CreateColor(1, 0.82, 0, 0.07))
-    else
-        glow:SetAlpha(0.04)
-    end
 
-    -- En-tête : icône, titre, métier et progression, menu des métiers
-    local icon = panel:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(40, 40)
-    icon:SetPoint("TOPLEFT", 16, -10)
-    panel.icon = icon
-    if panel.CreateMaskTexture then
-        local mask = panel:CreateMaskTexture()
-        mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-        mask:SetAllPoints(icon)
-        panel.iconMask = mask
-    end
-    local ring = panel:CreateTexture(nil, "OVERLAY")
-    ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-    ring:SetSize(68, 68)
-    ring:SetPoint("TOPLEFT", icon, "TOPLEFT", -6, 6)
+    -- En-tête : titre, métier et progression, menu des métiers (pas de logo : le portrait de la fenêtre suffit)
     local title = W.Text(panel, "GameFontNormalLarge", L["Le comptoir des recettes"])
-    title:SetPoint("TOPLEFT", icon, "TOPRIGHT", 14, -2)
+    panel.title = title
     panel.subtitle = W.Text(panel, "GameFontHighlightSmall", "")
-    panel.subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -5)
     panel.subtitle:SetWordWrap(false)
 
     panel.dd = ProfDropdown(panel, function(k) RB.SetProf(k) end)
     panel.dd:SetPoint("TOPRIGHT", -16, -18)
     local ddLabel = W.Text(panel, "GameFontDisableSmall", L["Métier"], "RIGHT")
     ddLabel:SetPoint("RIGHT", panel.dd, "LEFT", -8, 0)
-    panel.subtitle:SetPoint("RIGHT", ddLabel, "LEFT", -12, 0)
+    panel.ddLabel = ddLabel
+    RB.HeaderLayout(false)
 
     -- Onglets
     panel.tabs = {}
@@ -348,7 +346,7 @@ local function Build()
     search:SetSize(240, 20)
     search:SetPoint("TOPLEFT", panel.tabs[1], "BOTTOMLEFT", 6, -10)
     search:SetAutoFocus(false)
-    if search.Instructions then search.Instructions:SetText(L["Rechercher une recette, un PNJ, une zone…"]) end
+    if search.Instructions then search.Instructions:SetText(L["Rechercher…"]) end
     search:HookScript("OnTextChanged", function(self)
         local q = self:GetText() or ""
         if q == state.query then return end
@@ -383,7 +381,6 @@ local function Build()
     right:SetPoint("TOPLEFT", left, "TOPRIGHT", 6, 0)
     right:SetPoint("BOTTOMRIGHT", -12, 12)
     panel.right = right
-    W.Logo(right, 0.05)
     panel.empty = W.Empty(left)
     panel.empty:SetPoint("TOPLEFT", 28, -50)
     panel.empty:SetPoint("TOPRIGHT", -28, -50)
@@ -658,15 +655,11 @@ end
 function RB.ApplyIcon()
     if not panel then return end
     local tex, round = RB.Icon()
-    local icon = panel.icon
-    if panel.iconMask then icon:RemoveMaskTexture(panel.iconMask) end
-    icon:SetTexture(tex)
-    if round then icon:SetTexCoord(0, 1, 0, 1) else icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-    if panel.iconMask then icon:AddMaskTexture(panel.iconMask) end
     if RB.sideTab and RB.sideTab.Icon then
         RB.sideTab.Icon:SetTexture(tex)
         if round then RB.sideTab.Icon:SetTexCoord(0, 1, 0, 1) else RB.sideTab.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     end
+    if RB.ApplyHeader then RB.ApplyHeader() end
 end
 
 local function EmptyText(k, info)
@@ -677,7 +670,7 @@ local function EmptyText(k, info)
         return (L["%s n'a pas de recettes à apprendre.\n\nL'onglet « Trouver un maître » indique où progresser."]):format(name)
     end
     if state.tab == "trainer" and (info.total or 0) == 0 then
-        return (L["Pas encore de liste de maître pour %s.\n\nParlez une fois à un maître de %s (voir « Trouver un maître ») : sa liste est lue, enregistrée et partagée avec toute la guilde. Ouvrir votre fenêtre de métier peut aussi la compléter."]):format(name, name)
+        return (L["Aucune recette de maître connue pour %s."]):format(name)
     end
     if state.tab == "recipes" and (info.total or 0) == 0 then
         return (L["Aucune recette à trouver connue pour %s."]):format(name)
@@ -813,10 +806,64 @@ local function RestorePages()
     wipe(hidden)
 end
 
+-- Portrait et titre de la fenêtre des métiers : le jeu y laisse le dernier métier ouvert (ex. « Cuisine »).
+-- Pendant que le comptoir est affiché, on y met le nom et l'icône du comptoir, puis on remet ceux du jeu.
+local saved
+local heading = false
+local function Portrait(PF)
+    return PF.PortraitContainer and PF.PortraitContainer.portrait or PF.portrait
+end
+local function TitleText(PF)
+    if PF.GetTitleText then return PF:GetTitleText() end
+    return PF.TitleContainer and PF.TitleContainer.TitleText or PF.TitleText
+end
+
+local function ApplyHeader()
+    local PF = ProfessionsFrame
+    if not PF or host ~= "professions" then return end
+    local portrait, title = Portrait(PF), TitleText(PF)
+    if not saved then
+        saved = { tex = portrait and portrait.GetTexture and portrait:GetTexture(), title = title and title.GetText and title:GetText() }
+    end
+    heading = true
+    local tex = RB.Icon()
+    if PF.SetPortraitToAsset then pcall(PF.SetPortraitToAsset, PF, tex)
+    elseif portrait and portrait.SetTexture then portrait:SetTexture(tex) end
+    if PF.SetTitle then pcall(PF.SetTitle, PF, L["Le comptoir des recettes"])
+    elseif title and title.SetText then title:SetText(L["Le comptoir des recettes"]) end
+    heading = false
+end
+
+-- Le jeu remet son portrait ou son titre pendant que le comptoir est ouvert : on note sa valeur
+-- (pour la remettre à la fermeture) et on réaffiche ceux du comptoir.
+local function OnNativeHeader(field, value)
+    if heading or host ~= "professions" or not saved then return end
+    saved[field] = value
+    ApplyHeader()
+end
+RB.ApplyHeader = ApplyHeader
+
+local function RestoreHeader()
+    local PF = ProfessionsFrame
+    local s = saved
+    saved = nil
+    if not PF or not s then return end
+    local portrait, title = Portrait(PF), TitleText(PF)
+    if s.tex then
+        if PF.SetPortraitToAsset then pcall(PF.SetPortraitToAsset, PF, s.tex)
+        elseif portrait and portrait.SetTexture then portrait:SetTexture(s.tex) end
+    end
+    if s.title then
+        if PF.SetTitle then pcall(PF.SetTitle, PF, s.title)
+        elseif title and title.SetText then title:SetText(s.title) end
+    end
+end
+
 function RB.CloseInProfessions()
     if host ~= "professions" then return end
     host = nil
     RestorePages()
+    RestoreHeader()
     SideTabChecked(false)
     if panel then panel:Hide() end
 end
@@ -853,6 +900,8 @@ function RB.OpenInProfessions()
     SetNativeTabsChecked(false)
     SideTabChecked(true)
     host = "professions"
+    ApplyHeader()
+    RB.HeaderLayout(true)
     state.prof = CurrentProfessionKey() or state.prof
     if state.prof then Book.RequestItems(state.prof) end
     panel.showDetail = false
@@ -957,6 +1006,8 @@ function RB.InstallProfessions()
         hooksecurefunc(PF, "RightTabSelected", function() if not opening then RB.CloseInProfessions() end end)
     end
     if PF.SetTab then hooksecurefunc(PF, "SetTab", function() if not opening then RB.CloseInProfessions() end end) end
+    if PF.SetPortraitToAsset then hooksecurefunc(PF, "SetPortraitToAsset", function(_, tex) OnNativeHeader("tex", tex) end) end
+    if PF.SetTitle then hooksecurefunc(PF, "SetTitle", function(_, text) OnNativeHeader("title", text) end) end
     -- un clic sur un onglet du jeu referme le comptoir des recettes
     local natives = { PF.ProfessionsOverviewTab }
     for _, t in ipairs(PF.rightProfessionTabs or {}) do natives[#natives + 1] = t end
@@ -993,6 +1044,7 @@ function RB.OpenStandalone(tab)
     end
     RB.CloseInProfessions()
     host = "window"
+    RB.HeaderLayout(false)
     panel:SetParent(standalone)
     panel:ClearAllPoints()
     panel:SetPoint("TOPLEFT", standalone, "TOPLEFT", 3, -22)

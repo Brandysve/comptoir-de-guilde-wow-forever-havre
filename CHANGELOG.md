@@ -10,10 +10,13 @@
 - Recettes rangées en **Disponible maintenant**, **Bientôt disponible** (5 points de compétence au plus) et
   **Pas encore disponible** ; case **Masquer les acquis**, barre de recherche (recette, PNJ, zone), menu des métiers à droite.
 - Fiche à droite de la liste : comment obtenir la recette, PNJ avec zone et coordonnées ; un clic place un repère sur la carte.
-- Listes des maîtres : WoW Forever a changé ce qu'enseignent les maîtres, elles sont donc lues dans le jeu. Quand un membre
-  parle à un maître de métier, sa liste complète (compétence requise, coût) est enregistrée et partagée avec la guilde.
+- Listes des maîtres remplies dès l'installation, sans passer voir un maître : liste de référence des maîtres classiques
+  (compétence requise, coût approximatif), marquée « à confirmer ». WoW Forever a modifié certains maîtres : quand un membre
+  parle à un maître de métier, sa vraie liste (compétence requise, coût) remplace la référence et est partagée avec la guilde.
+- Dans la fenêtre des métiers, le comptoir affiche son propre titre et son icône à la place de ceux du dernier métier ouvert,
+  puis les remet en sortant. En-tête allégé : pas de logo ni d'image de fond.
 - Base des recettes à trouver et des maîtres générée depuis la base libre CMaNGOS (monde classique, GPLv3),
-  outil dans `tools/recettes/`.
+  avec la correspondance des sorts des maîtres tirée de vmangos (GPL) ; outil dans `tools/recettes/`.
 - `/comptoir diag` indique aussi ce que le jeu fournit au comptoir des recettes.
 - Le zip de l'addon contient maintenant le fichier LICENSE (GPLv3).
 

@@ -64,8 +64,9 @@ dans Mes métiers (case « Emblème de la guilde »).
   ```
 - Données du comptoir des recettes : [`RecipeData.lua`](ComptoirDeGuilde/RecipeData.lua) est généré depuis la base
   libre [CMaNGOS classic-db](https://github.com/cmangos/classic-db) (GPLv3) par les scripts de
-  [`tools/recettes/`](tools/recettes) (`parse_sql.py`, puis `build_recipe_db.py`). Les listes des maîtres ne sont pas dans
-  cette base : Forever les a changées, elles sont lues en jeu chez les maîtres et partagées entre membres.
+  [`tools/recettes/`](tools/recettes) (`parse_sql.py`, puis `build_recipe_db.py`). La liste de référence des maîtres
+  (`D.teach`) vient des maîtres classiques (sort appris : `tools/recettes/apprentissage.tsv`, tiré de vmangos) ; Forever en a
+  changé certains, la liste lue en jeu chez un vrai maître la remplace et est partagée entre membres.
 - Paquet pour CurseForge : `tools/package.ps1` (Windows) ou `tools/package.sh`. Guide : [`PUBLIER.md`](PUBLIER.md).
 
 ## Documentation

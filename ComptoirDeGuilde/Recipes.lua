@@ -1,8 +1,8 @@
 -- Le Comptoir de Guilde : Comptoir des recettes (logique)
 -- Pour chacun de NOS métiers : ce qu'il reste à apprendre et comment l'obtenir.
---   « Auprès du maître » : recettes enseignées par les maîtres. WoW Forever a changé les listes des maîtres,
---       on ne les invente donc pas : elles sont lues dans le jeu (fenêtre d'un maître, fenêtre de métier)
---       et partagées avec la guilde. Un seul membre qui passe voir un maître suffit pour tout le monde.
+--   « Auprès du maître » : recettes enseignées par les maîtres. Dès l'installation, une liste de référence
+--       (maîtres classiques, RecipeData.lua). WoW Forever a changé certains maîtres : la liste lue chez un
+--       vrai maître (fenêtre du maître, partagée avec la guilde) remplace la référence.
 --   « Recettes » : objets de recette (patrons, plans, formules…) et leurs sources : marchands, butin,
 --       quêtes, coffres (RecipeData.lua), plus les recettes que le jeu signale dans la fenêtre de métier.
 --   « Trouver un maître » : où trouver un maître de ce métier, et jusqu'à quel rang il enseigne.
@@ -339,11 +339,30 @@ Book.Strip = Strip
 function Book.TrainerEntries(k)
     local out = {}
     local seen = {}
+    local top = 0
     for sid, e in pairs(DB().trainer[k] or {}) do
         local name = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(sid)) or e.n
         out[#out + 1] = { kind = "trainer", id = sid, name = name or ("#" .. sid), icon = (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(sid)) or e.i,
             req = e.s, cost = e.c, k = k }
         seen[sid] = true
+        if e.s and e.s > top then top = e.s end
+    end
+    -- Liste de référence (maîtres classiques) : affichée dès l'installation. Un maître montre toutes ses
+    -- recettes jusqu'à son rang : au-dessous de la plus haute compétence lue chez un vrai maître de Forever,
+    -- seule la liste lue compte ; au-dessus, la référence comble en attendant (marquée « à confirmer »).
+    local ref = ns.RecipeDB.teach and ns.RecipeDB.teach[k]
+    if ref then
+        for i = 1, #ref, 3 do
+            local sid, req, cost = ref[i], ref[i + 1], ref[i + 2]
+            local name
+            if C_Spell and C_Spell.GetSpellName then name = C_Spell.GetSpellName(sid) else name = "#" .. sid end
+            -- (un sort absent du client de Forever n'a pas de nom : on ne l'affiche pas)
+            if name and not seen[sid] and req > top then
+                out[#out + 1] = { kind = "trainer", id = sid, name = name,
+                    icon = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(sid), req = req, cost = cost, k = k, ref = true }
+                seen[sid] = true
+            end
+        end
     end
     for rid, g in pairs(DB().game[k] or {}) do
         if g.tr and not seen[rid] then
@@ -404,7 +423,7 @@ function Book.SourceSummary(e)
     if e.kind == "trainer" then
         local parts = {}
         if e.cost and e.cost > 0 then parts[#parts + 1] = ns.Money(e.cost) end
-        parts[#parts + 1] = L["Maître"]
+        parts[#parts + 1] = e.ref and L["Maître (à confirmer)"] or L["Maître"]
         return table.concat(parts, " · ")
     end
     if e.kind == "game" then return e.source or L["Source donnée par le jeu"] end

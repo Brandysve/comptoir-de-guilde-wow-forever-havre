@@ -11,7 +11,13 @@ Contenu généré :
 Utilisation (depuis la racine du dépôt) :
   python3 tools/recettes/parse_sql.py <ClassicDB.sql> <tables.pkl>
   python3 tools/recettes/build_recipe_db.py <tables.pkl> ComptoirDeGuilde/RecipeData.lua
+
+Liste de référence des maîtres (D.teach) : les lignes npc_trainer de CMaNGOS donnent le sort
+d'*apprentissage* ; tools/recettes/apprentissage.tsv (tiré de spell_template de vmangos) donne le sort
+de fabrication qu'il apprend. WoW Forever a modifié certains maîtres : en jeu, la liste lue chez un
+vrai maître remplace cette référence.
 """
+import os
 import collections
 import pickle
 import sys
@@ -203,6 +209,25 @@ def main(pkl, out):
         trainers[k].append((e, rank))
         used_npcs.add(e)
 
+    # --- Liste de référence des maîtres : [métier][sort de fabrication] = (compétence, coût) ---
+    tsv = os.path.join(os.path.dirname(os.path.abspath(__file__)), "apprentissage.tsv")
+    learn = {}
+    for line in open(tsv, encoding="utf-8"):
+        if line.startswith("#") or not line.strip():
+            continue
+        a, b = line.split("\t")[:2]
+        learn[int(a)] = int(b)
+    teach = collections.defaultdict(dict)
+    for r in d["npc_trainer"] + d["npc_trainer_template"]:
+        k = r["reqskill"]
+        craft = learn.get(r["spell"])
+        if k not in PROFS or not craft:
+            continue
+        cur = teach[k].get(craft)
+        val = (r["reqskillvalue"], r["spellcost"])
+        if not cur or val < cur:
+            teach[k][craft] = val
+
     # --- Écriture ---
     w = []
     w.append("-- Le Comptoir de Guilde : données du Comptoir des recettes (fichier généré, ne pas modifier)")
@@ -256,9 +281,17 @@ def main(pkl, out):
         lst = sorted(trainers[k])
         w.append("[%d]={%s}," % (k, ",".join("%d,%d" % t for t in lst)))
     w.append("}")
+    w.append("")
+    w.append("-- Liste de référence des maîtres (classique) : [métier] = { sort de fabrication, compétence, coût (pc), … }")
+    w.append("D.teach = {")
+    for k in sorted(teach):
+        lst = sorted(teach[k].items(), key=lambda x: (x[1][0], x[0]))
+        w.append("[%d]={%s}," % (k, ",".join("%d,%d,%d" % (sid, v[0], v[1]) for sid, v in lst)))
+    w.append("}")
     open(out, "w", encoding="utf-8", newline="\n").write("\n".join(w) + "\n")
     print("recettes", len(recipes), "pnj", len(used_npcs), "quêtes", len(quests),
-          "maîtres", sum(len(v) for v in trainers.values()))
+          "maîtres", sum(len(v) for v in trainers.values()),
+          "enseignées", sum(len(v) for v in teach.values()))
     byk = collections.Counter(r["k"] for r in recipes.values())
     print(dict(byk))
 
