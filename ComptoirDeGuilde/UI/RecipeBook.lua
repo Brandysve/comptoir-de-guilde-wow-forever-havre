@@ -289,9 +289,10 @@ local function LineHeight(d)
     if d.kind == "line" then return d.sub and 34 or 22 end
     -- texte : hauteur estimée d'après la largeur du panneau
     local width = detail and detail.box:GetWidth() or 300
-    local perLine = math.max(20, math.floor((width - 24) / 6.2))
+    local perLine = math.max(20, math.floor((width - 24) / 5.6))
     local text = (d.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-    return 8 + 14 * math.max(1, math.ceil(#text / perLine))
+    local chars = select(2, text:gsub("[^\128-\191]", ""))   -- caractères (et non octets UTF-8)
+    return 10 + 13 * math.max(1, math.ceil(chars / perLine))
 end
 
 ---------------------------------------------------------------------------
@@ -593,9 +594,14 @@ local function Build()
             row.text:SetPoint("RIGHT", -10, 0)
             row.text:SetTextColor(1, 0.82, 0)
         elseif d.kind == "text" then
+            -- hauteur imposée par la ligne (LineHeight) : le texte passe à la ligne au lieu d'être coupé par « … »
             row.text:SetPoint("TOPLEFT", 12, -4)
-            row.text:SetPoint("RIGHT", -12, 0)
+            row.text:SetPoint("BOTTOMRIGHT", -12, 2)
+            if row.text.SetJustifyV then row.text:SetJustifyV("TOP") end
+            if row.text.SetMaxLines then row.text:SetMaxLines(0) end
             row.text:SetTextColor(0.9, 0.9, 0.9)
+            row.text:SetWordWrap(true)
+            row.text:SetText(d.text or "")
         else
             local x = 14
             if d.itemIcon then
@@ -841,6 +847,17 @@ local function ApplyHeader()
         saved = { tex = portrait and portrait.GetTexture and portrait:GetTexture(), title = title and title.GetText and title:GetText() }
     end
     heading = true
+    -- le panneau couvre le bas du portrait (il est au-dessus de tout le reste de la fenêtre) :
+    -- on remonte le portrait, puis le cadre (anneau doré) et le bouton de fermeture, juste au-dessus du panneau
+    local base = panel and panel:GetFrameLevel() or (PF:GetFrameLevel() + 400)
+    for i, key in ipairs({ "PortraitContainer", "NineSlice", "CloseButton" }) do
+        local f = PF[key]
+        if f and f.SetFrameLevel and f.GetFrameLevel then
+            saved.levels = saved.levels or {}
+            if saved.levels[key] == nil then saved.levels[key] = f:GetFrameLevel() end
+            f:SetFrameLevel(math.min(9999, base + i))
+        end
+    end
     local tex = RB.Icon()
     if PF.SetPortraitToAsset then pcall(PF.SetPortraitToAsset, PF, tex)
     elseif portrait and portrait.SetTexture then portrait:SetTexture(tex) end
@@ -864,6 +881,9 @@ local function RestoreHeader()
     saved = nil
     if not PF or not s then return end
     local portrait, title = Portrait(PF), TitleText(PF)
+    for key, level in pairs(s.levels or {}) do
+        if PF[key] and PF[key].SetFrameLevel then PF[key]:SetFrameLevel(level) end
+    end
     if s.tex then
         if PF.SetPortraitToAsset then pcall(PF.SetPortraitToAsset, PF, s.tex)
         elseif portrait and portrait.SetTexture then portrait:SetTexture(s.tex) end
@@ -926,9 +946,16 @@ function RB.OpenInProfessions()
 end
 
 -- Place notre onglet sous le dernier onglet de métier visible, sur le côté de la fenêtre
+-- Option « Comptoir des recettes » (Mes métiers) : décochée, plus d'onglet dans la fenêtre des métiers
+-- ni de Maj+clic sur la minicarte. La commande /comptoir recettes l'ouvre quand même.
+function RB.Enabled()
+    return not (ns.db and ns.db.settings and ns.db.settings.recipeBook == false)
+end
+
 local function PositionSideTab()
     local t, PF = RB.sideTab, ProfessionsFrame
     if not t or not PF then return end
+    t:SetShown(RB.Enabled())
     if PF.rightProfessionTabs then
         local last = PF.ProfessionsOverviewTab
         local prev
@@ -1030,6 +1057,14 @@ function RB.InstallProfessions()
         if t and t.HookScript then t:HookScript("OnMouseDown", function() RB.CloseInProfessions() end) end
     end
 end
+function RB.ApplyEnabled()
+    if not RB.Enabled() then
+        RB.CloseInProfessions()
+        if standalone and standalone:IsShown() then standalone:Hide() end
+    end
+    PositionSideTab()
+end
+
 -- un autre métier ouvert pendant que le comptoir est affiché : on rend la main à la fenêtre du jeu
 ns.On("TRADE_SKILL_SHOW", function() if host == "professions" and not opening then RB.CloseInProfessions() end end)
 

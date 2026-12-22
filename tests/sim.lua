@@ -745,6 +745,15 @@ local function UISmoke(c)
         check(head.title ~= "Cuisine" and head.tex ~= 133971, "comptoir ouvert : la fenêtre n'affiche plus le titre ni l'icône du dernier métier")
         RB.CloseInProfessions()
         check(head.title == "Cuisine" and head.tex == 133971, "comptoir fermé : titre et icône du métier remis")
+        local shown
+        rawset(RB.sideTab, "SetShown", function(_, v) shown = v end)
+        ns.db.settings.recipeBook = false
+        RB.ApplyEnabled()
+        local off = shown
+        ns.db.settings.recipeBook = nil
+        RB.ApplyEnabled()
+        check(off == false and shown == true, "option décochée dans Mes métiers : plus d'onglet dans la fenêtre des métiers")
+        check(ns.Book.RecipeIcon(2385) ~= nil, "icône d'une recette de maître : celle de l'objet fabriqué")
     end)
     try("comptoir des recettes, commande /comptoir recettes", function() env.SlashCmdList.COMPTOIRDEGUILDE("recettes") end)
 end

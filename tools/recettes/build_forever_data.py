@@ -13,6 +13,7 @@ Contenu généré :
     Drapeaux : 1 = compétence empruntée au classique (à confirmer), 2 = coût repris du classique (approximatif).
   - F.item[objet] = { métier, compétence, sort, v = { pnj, prix (pc), … } } : objets de recette de Forever,
     avec les marchands relevés en jeu sur Forever.
+  - F.craft[sort] = objet fabriqué (icône de la recette).
   - F.npc[pnj] = nom anglais des marchands de Forever absents de RecipeData.lua.
 
 Utilisation (depuis la racine du dépôt, après build_recipe_db.py qui fournit les coûts classiques) :
@@ -166,13 +167,15 @@ def main(pdb, recipe_data, out):
         for args in calls(os.path.join(core, f), "LoadSourceNames"):
             names.update(args[0])
 
-    teach, fitem, used = {}, {}, set()
+    teach, fitem, used, craft = {}, {}, set(), {}
     for k, prof in PROFS.items():
         recs = {}
         for args in calls(os.path.join(core, prof + ".lua"), "LoadCore"):
             recs.update(args[1])
         lst = []
         for sid, r in recs.items():
+            if r.get("craftedItemId"):
+                craft[sid] = r["craftedItemId"]
             if sid in hidden:
                 continue
             req = r.get("requiredSkill")
@@ -222,6 +225,13 @@ def main(pdb, recipe_data, out):
         if v:
             part += ",v={%s}" % ",".join("%d,%d" % x for x in v)
         w.append("[%d]={%s}," % (item, part))
+    w.append("}")
+    w.append("")
+    w.append("-- Objet fabriqué par chaque recette : [sort] = objet (pour afficher la vraie icône de la recette)")
+    w.append("F.craft = {")
+    items_sorted = sorted(craft.items())
+    for i in range(0, len(items_sorted), 12):
+        w.append(",".join("[%d]=%d" % x for x in items_sorted[i:i + 12]) + ",")
     w.append("}")
     w.append("")
     w.append("-- Marchands de Forever absents de RecipeData.lua : [pnj] = nom anglais (le jeu traduit s'il le peut)")

@@ -336,6 +336,18 @@ local function Strip(text)
 end
 Book.Strip = Strip
 
+-- Icône d'une recette : celle de l'objet fabriqué (le jeu donne la même icône bleue de métier pour tous
+-- les sorts de fabrication), sinon l'icône lue chez le maître, sinon celle du sort (enchantements).
+function Book.RecipeIcon(sid, fallback)
+    local item = ns.ForeverDB and ns.ForeverDB.craft[sid]
+    if not item then
+        local r = ns.db and ns.db.recipes and ns.db.recipes[sid]
+        item = r and r.o and r.o > 0 and r.o or nil
+    end
+    local icon = item and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(item)
+    return icon or fallback or (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(sid))
+end
+
 -- Recettes des maîtres pour un métier : lues chez les maîtres et dans la fenêtre de métier
 function Book.TrainerEntries(k)
     local out = {}
@@ -343,7 +355,7 @@ function Book.TrainerEntries(k)
     local top = 0
     for sid, e in pairs(DB().trainer[k] or {}) do
         local name = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(sid)) or e.n
-        out[#out + 1] = { kind = "trainer", id = sid, name = name or ("#" .. sid), icon = (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(sid)) or e.i,
+        out[#out + 1] = { kind = "trainer", id = sid, name = name or ("#" .. sid), icon = Book.RecipeIcon(sid, e.i),
             req = e.s, cost = e.c, k = k }
         seen[sid] = true
         if e.s and e.s > top then top = e.s end
@@ -361,7 +373,7 @@ function Book.TrainerEntries(k)
             -- (un sort absent du client de Forever n'a pas de nom : on ne l'affiche pas)
             if name and not seen[sid] and req > top then
                 out[#out + 1] = { kind = "trainer", id = sid, name = name,
-                    icon = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(sid), req = req, cost = cost > 0 and cost or nil, k = k,
+                    icon = Book.RecipeIcon(sid), req = req, cost = cost > 0 and cost or nil, k = k,
                     ref = true, refSkill = flags % 2 == 1, costApprox = flags >= 2 }
                 seen[sid] = true
             end
@@ -370,7 +382,7 @@ function Book.TrainerEntries(k)
     for rid, g in pairs(DB().game[k] or {}) do
         if g.tr and not seen[rid] then
             out[#out + 1] = { kind = "trainer", id = rid, name = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(rid)) or g.n or ("#" .. rid),
-                icon = g.i, req = g.s, source = g.t, k = k }
+                icon = Book.RecipeIcon(rid, g.i), req = g.s, source = g.t, k = k }
         end
     end
     return out
@@ -405,7 +417,7 @@ function Book.RecipeEntries(k)
     for rid, g in pairs(DB().game[k] or {}) do
         local name = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(rid)) or g.n
         if not g.tr and not (name and names[ns.Fold(name)]) then
-            out[#out + 1] = { kind = "game", id = rid, name = name or ("#" .. rid), icon = g.i, req = g.s, source = g.t, k = k }
+            out[#out + 1] = { kind = "game", id = rid, name = name or ("#" .. rid), icon = Book.RecipeIcon(rid, g.i), req = g.s, source = g.t, k = k }
         end
     end
     return out

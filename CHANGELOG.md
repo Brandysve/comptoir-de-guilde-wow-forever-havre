@@ -15,6 +15,8 @@
   approximatif). Quand un membre parle à un maître de métier, la liste lue chez lui (compétence, coût exact) prend le relais
   et est partagée avec la guilde.
 - Onglet Recettes : objets de recette propres à WoW Forever, avec les marchands et prix relevés sur Forever.
+- Chaque recette a sa vraie icône (celle de l'objet fabriqué).
+- Mes métiers : case « Comptoir des recettes » pour retirer l'onglet de la fenêtre des métiers (et le Maj+clic de la minicarte).
 - Dans la fenêtre des métiers, le comptoir affiche son propre titre et son icône à la place de ceux du dernier métier ouvert,
   puis les remet en sortant. En-tête allégé : pas de logo ni d'image de fond.
 - Base des recettes à trouver et des maîtres générée depuis la base libre CMaNGOS (monde classique, GPLv3),

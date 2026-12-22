@@ -88,7 +88,7 @@ local function Build()
 
     btn:SetScript("OnClick", function(_, mouse)
         if mouse == "RightButton" then ns.UI.Show("incoming") return end
-        if IsShiftKeyDown() and ns.RecipeBookUI then ns.RecipeBookUI.Toggle() return end
+        if IsShiftKeyDown() and ns.RecipeBookUI and ns.RecipeBookUI.Enabled() then ns.RecipeBookUI.Toggle() return end
         -- s'il y a du nouveau, le clic y mène directement
         if ns.Orders.UnseenCount("t") > 0 then ns.UI.Show("incoming")
         elseif ns.Orders.UnseenCount("f") > 0 then ns.UI.Show("placed")
@@ -113,7 +113,7 @@ local function Build()
         if u > 0 then GameTooltip:AddLine((L["%d nouveauté%s à consulter"]):format(u, u > 1 and "s" or ""), 0.25, 0.83, 0.36) end
         GameTooltip:AddLine(L["Clic gauche : ouvrir le Comptoir"], 0.8, 0.8, 0.8)
         GameTooltip:AddLine(L["Clic droit : commandes à fabriquer"], 0.8, 0.8, 0.8)
-        GameTooltip:AddLine(L["Maj+clic : le comptoir des recettes"], 0.8, 0.8, 0.8)
+        if not ns.RecipeBookUI or ns.RecipeBookUI.Enabled() then GameTooltip:AddLine(L["Maj+clic : le comptoir des recettes"], 0.8, 0.8, 0.8) end
         GameTooltip:AddLine(L["Glisser : déplacer le bouton"], 0.8, 0.8, 0.8)
         GameTooltip:Show()
     end)
