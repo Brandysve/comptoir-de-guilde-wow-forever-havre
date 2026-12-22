@@ -51,8 +51,8 @@ Chaque membre qui veut consulter ou commander doit installer l'addon.
 - Le bouton de la minicarte pulse quand une commande vous attend. Un clic gauche y mène directement.
 - **Le comptoir des recettes** : dans la fenêtre des métiers du jeu (K), la nouvelle icône à la suite de vos métiers liste
   les recettes qu'il vous reste à apprendre et comment les obtenir (maître, marchands, butin, quêtes), avec un repère sur la carte en un clic.
-  Les recettes des maîtres s'affichent dès l'installation (liste de référence, à confirmer) ; quand un membre parle à un maître,
-  sa vraie liste la remplace pour toute la guilde.
+  Les recettes des maîtres s'affichent dès l'installation (liste de WoW Forever, données de LibProfessionDB, GPLv3) ;
+  quand un membre parle à un maître, la liste lue chez lui prend le relais pour toute la guilde.
 
 **Commandes**
 

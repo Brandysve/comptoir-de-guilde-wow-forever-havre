@@ -185,10 +185,13 @@ local function DetailLines(e)
 
     if e.kind == "trainer" then
         if e.cost and e.cost > 0 then
-            out[#out + 1] = Line("text", { text = (L[e.ref and "Coût chez le maître : environ %s" or "Coût chez le maître : %s"]):format(ns.Money(e.cost)) })
+            out[#out + 1] = Line("text", { text = (L[e.costApprox and "Coût chez le maître : environ %s" or "Coût chez le maître : %s"]):format(ns.Money(e.cost)) })
+        end
+        if e.refSkill then
+            out[#out + 1] = Line("text", { text = L["|cff9d9d9dCompétence requise reprise des maîtres classiques, à confirmer sur WoW Forever.|r"] })
         end
         if e.ref then
-            out[#out + 1] = Line("text", { text = L["|cff9d9d9dListe de référence des maîtres classiques : WoW Forever a modifié certains maîtres. Dès qu'un membre de la guilde parle à un maître de ce métier, sa vraie liste remplace celle-ci.|r"] })
+            out[#out + 1] = Line("text", { text = L["|cff9d9d9dListe de référence : dès qu'un membre de la guilde parle à un maître de ce métier, la liste lue chez lui la remplace.|r"] })
         end
         if e.source then out[#out + 1] = Line("text", { text = e.source }) end
         local ts = TrainersFor(k, e.req, 6)
@@ -213,8 +216,16 @@ local function DetailLines(e)
     if r[3] and r[3] > 0 then
         out[#out + 1] = Line("text", { text = (L["Réputation : %s, %s"]):format(Book.FactionName(r[3]), Book.StandingName(r[4])) })
     end
-    if r[5] and r[5] > 0 then out[#out + 1] = Line("text", { text = (L["Prix chez le marchand : %s"]):format(ns.Money(r[5])) }) end
-    if r.v then
+    if r[5] and r[5] > 0 and not e.fv then out[#out + 1] = Line("text", { text = (L["Prix chez le marchand : %s"]):format(ns.Money(r[5])) }) end
+    if e.fv then
+        -- marchands relevés sur WoW Forever, avec leur prix
+        out[#out + 1] = Line("title", { text = L["Vendu par"] })
+        for i = 1, #e.fv, 2 do
+            local l = NpcLine(e.fv[i], false)
+            if e.fv[i + 1] and e.fv[i + 1] > 0 then l.text = l.text .. " |cff9d9d9d· " .. ns.Money(e.fv[i + 1]) .. "|r" end
+            out[#out + 1] = l
+        end
+    elseif r.v then
         out[#out + 1] = Line("title", { text = L["Vendu par"] })
         local shown = 0
         for i = 1, #r.v, 2 do
@@ -264,6 +275,10 @@ local function DetailLines(e)
         for _, id in ipairs(r.c) do
             out[#out + 1] = Line("line", { text = Data.ItemName(id) or ("#" .. id), itemIcon = id, item = id })
         end
+    end
+    if not (e.fv or r.v or r.d or r.w or r.q or r.o or r.c) then
+        out[#out + 1] = Line("title", { text = L["Comment l'obtenir"] })
+        out[#out + 1] = Line("text", { text = L["|cff9d9d9dRecette propre à WoW Forever : sa source n'est pas encore connue (butin, quête ou marchand pas encore relevé).|r"] })
     end
     return out
 end

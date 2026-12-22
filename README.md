@@ -67,6 +67,9 @@ dans Mes métiers (case « Emblème de la guilde »).
   [`tools/recettes/`](tools/recettes) (`parse_sql.py`, puis `build_recipe_db.py`). La liste de référence des maîtres
   (`D.teach`) vient des maîtres classiques (sort appris : `tools/recettes/apprentissage.tsv`, tiré de vmangos) ; Forever en a
   changé certains, la liste lue en jeu chez un vrai maître la remplace et est partagée entre membres.
+  `ComptoirDeGuilde/ForeverData.lua` (recettes des maîtres et objets de recette propres à Forever, marchands relevés sur
+  Forever) est généré par `tools/recettes/build_forever_data.py` depuis LibProfessionDB / ProfessionDB de Pimptasty (GPLv3),
+  dossier `Data/Forever`.
 - Paquet pour CurseForge : `tools/package.ps1` (Windows) ou `tools/package.sh`. Guide : [`PUBLIER.md`](PUBLIER.md).
 
 ## Documentation

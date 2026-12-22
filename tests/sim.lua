@@ -2,7 +2,7 @@
 local ADDON_DIR = arg[1] or "ComptoirDeGuilde"
 local OLD_DIR = arg[2]   -- facultatif : version précédente, pour simuler un membre pas encore à jour
 local FILES = { "Locales/Locales.lua", "Locales/enUS.lua", "Core.lua", "Serialize.lua", "Comm.lua", "Data.lua", "Scanner.lua", "Orders.lua", "Mail.lua",
-    "RecipeData.lua", "Recipes.lua" }
+    "RecipeData.lua", "ForeverData.lua", "Recipes.lua" }
 
 local fails, passes = 0, 0
 local function check(cond, msg)
@@ -723,6 +723,10 @@ local function UISmoke(c)
         for _, e in ipairs(ns.Book.TrainerNpcs(197)) do RB.Select(e) end
         RB.Select({ kind = "trainer", id = 3840, k = 197, req = 70, cost = 200, name = "Gants" })
         RB.Select({ kind = "game", id = 7002, k = 197, name = "Sac", source = "Butin : Gnoll" })
+        for id, f in pairs(ns.ForeverDB.item) do
+            if f[1] == 197 then RB.Select({ kind = "item", id = id, item = id, k = 197, req = f[2], row = ns.RecipeDB.recipe[id] or { 197, f[2], 0, 0, 0 }, fv = f.v }) end
+        end
+        RB.Select({ kind = "trainer", id = 2393, k = 197, req = 1, cost = 22, name = "Chemise", ref = true, refSkill = true, costApprox = true })
     end)
     try("comptoir des recettes, dans la fenêtre des métiers", function()
         local PF = newMock()
@@ -888,6 +892,19 @@ do
         if d.kind ~= "group" then nref = nref + 1 if not d.ref then allRef = false end end
     end
     check(nref > 50 and allRef, "Auprès du maître rempli dès l'installation par la liste de référence (" .. nref .. ")")
+    check(nref == #fred.ns.ForeverDB.teach[197] / 4, "la liste de référence est celle de WoW Forever (ForeverData.lua)")
+    -- objets de recette propres à Forever : dans « Recettes », avec les marchands relevés sur Forever
+    local newItem, withVendor
+    for id, f in pairs(fred.ns.ForeverDB.item) do
+        if f[1] == 197 and not fred.ns.RecipeDB.recipe[id] then newItem = newItem or id if f.v then withVendor = withVendor or id end end
+    end
+    local rec = B.Build(197, { tab = "recipes", hideKnown = false })
+    local seenNew, seenVendor = false, false
+    for _, d in ipairs(rec) do
+        if d.id == newItem then seenNew = true end
+        if d.id == withVendor and d.fv and B.SourceSummary(d):find(B.NpcName(d.fv[1]), 1, true) then seenVendor = true end
+    end
+    check(seenNew and seenVendor, "Recettes : objets propres à Forever listés, marchand de Forever en résumé")
     fred.fire("TRAINER_SHOW"); advance(3)
     local book = fred.ns.db.book.trainer[197]
     check(book and book[2393] and book[3840] and book[12045] and not book[3913], "liste du maître lue en entier, rang de métier ignoré")

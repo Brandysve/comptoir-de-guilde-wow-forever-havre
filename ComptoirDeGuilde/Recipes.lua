@@ -96,13 +96,14 @@ function Book.NpcName(id)
         if type(text) == "string" and text ~= "" and not text:find("^%s*$") then name = text end
     end
     local row = ns.RecipeDB.npc[id]
+    local base = (row and row[1]) or (ns.ForeverDB and ns.ForeverDB.npc[id])
     -- le jeu ne connaît pas encore ce PNJ : nom anglais de la base, on réessaiera un peu plus tard
     if name or npcTries[id] >= 3 then
-        name = name or (row and row[1]) or ("#" .. id)
+        name = name or base or ("#" .. id)
         npcNames[id] = name
         return name
     end
-    return (row and row[1]) or ("#" .. id)
+    return base or ("#" .. id)
 end
 
 function Book.QuestName(id)
@@ -347,19 +348,21 @@ function Book.TrainerEntries(k)
         seen[sid] = true
         if e.s and e.s > top then top = e.s end
     end
-    -- Liste de référence (maîtres classiques) : affichée dès l'installation. Un maître montre toutes ses
-    -- recettes jusqu'à son rang : au-dessous de la plus haute compétence lue chez un vrai maître de Forever,
-    -- seule la liste lue compte ; au-dessus, la référence comble en attendant (marquée « à confirmer »).
-    local ref = ns.RecipeDB.teach and ns.RecipeDB.teach[k]
+    -- Liste de référence, affichée dès l'installation : celle de WoW Forever (ForeverData.lua), sinon celle
+    -- des maîtres classiques. Un maître montre toutes ses recettes jusqu'à son rang : au-dessous de la plus
+    -- haute compétence lue chez un vrai maître, seule la liste lue compte ; au-dessus, la référence comble.
+    local ref, stride = ns.ForeverDB and ns.ForeverDB.teach[k], 4
+    if not ref then ref, stride = ns.RecipeDB.teach and ns.RecipeDB.teach[k], 3 end
     if ref then
-        for i = 1, #ref, 3 do
-            local sid, req, cost = ref[i], ref[i + 1], ref[i + 2]
+        for i = 1, #ref, stride do
+            local sid, req, cost, flags = ref[i], ref[i + 1], ref[i + 2], stride == 4 and ref[i + 3] or 3
             local name
             if C_Spell and C_Spell.GetSpellName then name = C_Spell.GetSpellName(sid) else name = "#" .. sid end
             -- (un sort absent du client de Forever n'a pas de nom : on ne l'affiche pas)
             if name and not seen[sid] and req > top then
                 out[#out + 1] = { kind = "trainer", id = sid, name = name,
-                    icon = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(sid), req = req, cost = cost, k = k, ref = true }
+                    icon = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(sid), req = req, cost = cost > 0 and cost or nil, k = k,
+                    ref = true, refSkill = flags % 2 == 1, costApprox = flags >= 2 }
                 seen[sid] = true
             end
         end
@@ -377,11 +380,25 @@ end
 function Book.RecipeEntries(k)
     local out = {}
     local names = {}
+    local F = ns.ForeverDB and ns.ForeverDB.item or {}
     for itemID, r in pairs(ns.RecipeDB.recipe) do
         if r[1] == k then
             local iname = ns.Data.ItemName(itemID)
             local craft = Book.CraftName(iname)
-            out[#out + 1] = { kind = "item", id = itemID, item = itemID, name = craft, itemName = iname, req = r[2], k = k, row = r }
+            local f = F[itemID]
+            -- compétence et marchands de Forever quand on les connaît, sources classiques pour le reste
+            out[#out + 1] = { kind = "item", id = itemID, item = itemID, name = craft, itemName = iname,
+                req = (f and f[2] > 0) and f[2] or r[2], k = k, row = r, fv = f and f.v, spell = f and f[3] }
+            if craft then names[ns.Fold(craft)] = true end
+        end
+    end
+    -- objets de recette propres à Forever (nouvelles recettes) : marchands relevés sur Forever, sinon source inconnue
+    for itemID, f in pairs(F) do
+        if f[1] == k and not ns.RecipeDB.recipe[itemID] then
+            local iname = ns.Data.ItemName(itemID)
+            local craft = Book.CraftName(iname) or (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(f[3]))
+            out[#out + 1] = { kind = "item", id = itemID, item = itemID, name = craft, itemName = iname,
+                req = f[2] > 0 and f[2] or nil, k = k, row = { k, f[2], 0, 0, 0 }, fv = f.v, spell = f[3] }
             if craft then names[ns.Fold(craft)] = true end
         end
     end
@@ -423,13 +440,15 @@ function Book.SourceSummary(e)
     if e.kind == "trainer" then
         local parts = {}
         if e.cost and e.cost > 0 then parts[#parts + 1] = ns.Money(e.cost) end
-        parts[#parts + 1] = e.ref and L["Maître (à confirmer)"] or L["Maître"]
+        parts[#parts + 1] = e.refSkill and L["Maître (à confirmer)"] or L["Maître"]
         return table.concat(parts, " · ")
     end
     if e.kind == "game" then return e.source or L["Source donnée par le jeu"] end
     local r = e.row
     local parts = {}
-    if r.v then
+    if e.fv then
+        parts[#parts + 1] = (L["Vendu par %s"]):format(Book.NpcName(e.fv[1])) .. (#e.fv > 2 and (" +" .. (#e.fv / 2 - 1)) or "")
+    elseif r.v then
         local id = r.v[1]
         parts[#parts + 1] = (L["Vendu par %s"]):format(Book.NpcName(id)) .. (#r.v > 2 and (" +" .. (#r.v / 2 - 1)) or "")
     end
@@ -438,6 +457,7 @@ function Book.SourceSummary(e)
     if r.q then parts[#parts + 1] = (L["Quête : %s"]):format(Book.QuestName(r.q[1])) end
     if r.o and not r.v and not r.d and not r.q then parts[#parts + 1] = L["Coffres"] end
     if r.c and not r.v and not r.d and not r.q and not r.w then parts[#parts + 1] = L["Contenu d'un objet"] end
+    if #parts == 0 then parts[1] = L["Source pas encore connue"] end
     return table.concat(parts, " · ")
 end
 
@@ -461,7 +481,7 @@ function Book.Build(k, opts)
     local groups = {}
     local total, knownCount = 0, 0
     for _, e in ipairs(entries) do
-        if e.kind == "item" then e.known = Book.IsItemKnown(k, e.item)
+        if e.kind == "item" then e.known = Book.IsItemKnown(k, e.item) or (e.spell and Book.IsSpellKnown(k, e.spell)) or false
         else e.known = Book.IsSpellKnown(k, e.id, e.name) end
         e.status = Book.Status(e.req, skill)
         total = total + 1
@@ -534,6 +554,9 @@ end
 function Book.RequestItems(k)
     for itemID, r in pairs(ns.RecipeDB.recipe) do
         if r[1] == k then ns.Data.ItemName(itemID) end
+    end
+    for itemID, f in pairs(ns.ForeverDB and ns.ForeverDB.item or {}) do
+        if f[1] == k then ns.Data.ItemName(itemID) end
     end
 end
 
